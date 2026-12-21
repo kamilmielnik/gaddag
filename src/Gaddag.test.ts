@@ -4,6 +4,7 @@ import {
   HEADER_BYTES,
   LAST_ARC_FLAG,
   LETTER_MASK,
+  MAX_ARCS_PER_STATE,
   MAX_LETTERS,
   MAX_SEQUENCE_LENGTH,
   MAX_SEQUENCES,
@@ -725,6 +726,22 @@ describe('Gaddag', () => {
         expect(typeof corrupted.has(word)).toBe('boolean');
         expect(typeof corrupted.hasPrefix(word)).toBe('boolean');
       }
+    });
+
+    it('scans no more arcs than a state can have when no arc ends the state', () => {
+      // 'a' leads to a run of unterminated 'a' arcs with a 'b' arc behind them, at the given distance.
+      function unterminated(distance: number): Gaddag {
+        const arcLabels = new Uint8Array(distance + 3).fill(1);
+        const arcTargets = new Int32Array(distance + 3).fill(1);
+        arcLabels[distance + 1] = 2 | LAST_ARC_FLAG;
+        arcLabels[distance + 2] = 1 | LAST_ARC_FLAG;
+        arcTargets[distance + 2] = 1 << 1;
+        const arcs = { arcLabels, arcTargets, rootRef: (distance + 2) << 1 };
+        return new Gaddag(arcs, Int32Array.from([97, 98]));
+      }
+
+      expect(unterminated(MAX_ARCS_PER_STATE - 1).has('ba')).toBe(true);
+      expect(unterminated(MAX_ARCS_PER_STATE).has('ba')).toBe(false);
     });
 
     it('terminates when a target ref points past the arcs', () => {

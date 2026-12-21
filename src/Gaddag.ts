@@ -4,6 +4,7 @@ import {
   LAST_ARC_FLAG,
   LETTER_MASK,
   MAGIC,
+  MAX_ARCS_PER_STATE,
   MAX_CHAR_CODE,
   MAX_LETTERS,
   MAX_SEQUENCE_LENGTH,
@@ -266,8 +267,9 @@ export class Gaddag {
    *
    * The root — the hottest state in move generation — is answered from a
    * per-letter table. Any other state's arcs are sorted by letter, so the scan
-   * stops as soon as it passes the wanted letter. The scan is also bounded by
-   * the array length, so that corrupted data cannot make it run forever.
+   * stops as soon as it passes the wanted letter. The scan also stops after as
+   * many arcs as a state can have, so that corrupted data cannot make it crawl
+   * through the whole array.
    */
   public getArc(ref: number, letter: number): number {
     if (ref === this.rootRef) {
@@ -282,7 +284,9 @@ export class Gaddag {
       return 0;
     }
 
-    for (; index < labels.length; ++index) {
+    const end = Math.min(index + MAX_ARCS_PER_STATE, labels.length);
+
+    for (; index < end; ++index) {
       const label = labels[index];
       const arcLetter = label & LETTER_MASK;
 

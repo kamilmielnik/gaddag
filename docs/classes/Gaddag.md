@@ -92,8 +92,9 @@ Returns the target ref, or 0 when there is no such arc.
 
 The root — the hottest state in move generation — is answered from a
 per-letter table. Any other state's arcs are sorted by letter, so the scan
-stops as soon as it passes the wanted letter. The scan is also bounded by
-the array length, so that corrupted data cannot make it run forever.
+stops as soon as it passes the wanted letter. The scan also stops after as
+many arcs as a state can have, so that corrupted data cannot make it crawl
+through the whole array.
 
 #### Parameters
 

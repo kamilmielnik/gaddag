@@ -1,6 +1,7 @@
 import {
   LAST_ARC_FLAG,
   LETTER_MASK,
+  MAX_ARCS_PER_STATE,
   MAX_CHAR_CODE,
   MAX_LETTERS,
   MAX_SEQUENCE_LENGTH,
@@ -408,8 +409,6 @@ function charAt(item: number, depth: number, wordBytes: Uint8Array, wordOffsets:
 
 /** States along an insertion path sit at depths 0 (root) through MAX_SEQUENCE_LENGTH (deepest leaf). */
 const PATH_DEPTH_COUNT = MAX_SEQUENCE_LENGTH + 1;
-
-const MAX_ARCS_PER_STATE = MAX_LETTERS + 1;
 
 /**
  * Feeds the ordered sequences to an incremental minimal-automaton builder

@@ -14,6 +14,9 @@ export const MAX_WORD_LENGTH = 63;
  */
 export const MAX_WORDS = 33_554_432;
 
+/** A state has at most one arc per letter, plus one for the separator. */
+export const MAX_ARCS_PER_STATE = MAX_LETTERS + 1;
+
 /** A GADDAG sequence is at most a maximum-length word behind its separator. */
 export const MAX_SEQUENCE_LENGTH = MAX_WORD_LENGTH + 1;
 
