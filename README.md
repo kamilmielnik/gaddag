@@ -146,13 +146,14 @@ Empty words are skipped, and a non-string entry throws a `TypeError`. The same m
 - a root ref outside the arcs or pointing into the middle of a state
 - an unterminated final arc
 
-These checks read at most two arc labels. Nothing walks the arcs, so nothing verifies that the bytes form a well-formed automaton. On bytes that did not come from `Gaddag.serialize`:
+These checks read at most two arc labels, and the constructor then reads the root's arcs into a lookup table. Nothing walks the rest, so nothing verifies that the bytes form a well-formed automaton. On bytes that did not come from `Gaddag.serialize`:
 
 - `has`, `hasPrefix`, and `getArc` terminate, but may answer wrong.
 - A traversal you write yourself, like [Find all words with a given prefix](#find-all-words-with-a-given-prefix), can loop forever on a cycle, overflow the stack on a chain of states deeper than any real word, or run practically forever on a small automaton that spells exponentially many words.
 
 [`validate`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#validate) closes that gap in one pass over the arcs ([timings](#performance)). It checks that:
 
+- no arc label sets a bit other than the letter and `LAST_ARC_FLAG`
 - every letter is in the alphabet
 - the arcs of each state ascend by letter
 - every arc has a target

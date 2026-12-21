@@ -323,6 +323,16 @@ describe('Gaddag', () => {
       expect(() => outside.validate()).toThrow('outside the');
     });
 
+    it('rejects a label with reserved bits set', () => {
+      const gaddag = Gaddag.fromArray(WORDS);
+      // Bit 64 lies between the letter and LAST_ARC_FLAG; masking hides it from every lookup.
+      const reserved = corrupt(gaddag, (arcLabels) => {
+        arcLabels[1] |= 64;
+      });
+
+      expect(() => reserved.validate()).toThrow('arc 1 sets reserved label bits');
+    });
+
     it('rejects arcs out of letter order within a state', () => {
       const gaddag = Gaddag.fromArray(WORDS);
       const index = nonLastArcIndex(gaddag);

@@ -2,7 +2,8 @@
 
 > **sortItems**(`items`, `wordBytes`, `wordOffsets`): `void`
 
-Orders the sequences with an in-place MSD radix sort.
+Orders the sequences with an in-place MSD radix sort. Expects the `items`
+[generateItems](generateItems.md) made from the same `wordOffsets`.
 
 ## Parameters
 

@@ -133,9 +133,15 @@ function isKeptWord(word: string): boolean {
   return word.length > 0 && word.length <= MAX_WORD_LENGTH;
 }
 
-/** Enumerates every `(word, split)` pair as a packed integer — one per GADDAG sequence. */
+/**
+ * Enumerates every `(word, split)` pair as a packed integer — one per GADDAG
+ * sequence. Throws when `wordOffsets` could not have come from
+ * {@link encodeWords}: a word index or split position too large for its bits
+ * would silently alias another item.
+ */
 export function generateItems(wordOffsets: Int32Array): Int32Array {
   const wordsCount = wordOffsets.length - 1;
+  assertWordOffsets(wordOffsets);
   const items = new Int32Array(wordOffsets[wordsCount]);
   let itemIndex = 0;
 
@@ -149,6 +155,29 @@ export function generateItems(wordOffsets: Int32Array): Int32Array {
   }
 
   return items;
+}
+
+/** Offsets must start at 0 and ascend by at most a word's maximum length, within the word index's bits. */
+function assertWordOffsets(wordOffsets: Int32Array): void {
+  const wordsCount = wordOffsets.length - 1;
+
+  if (wordsCount > MAX_WORDS) {
+    throw new RangeError(`generateItems supports up to ${MAX_WORDS} words, got ${wordsCount}`);
+  }
+
+  if (wordsCount >= 0 && wordOffsets[0] !== 0) {
+    throw new Error('generateItems received word offsets that do not start at 0');
+  }
+
+  for (let wordIndex = 0; wordIndex < wordsCount; ++wordIndex) {
+    const length = wordOffsets[wordIndex + 1] - wordOffsets[wordIndex];
+
+    if (length < 0 || length > MAX_WORD_LENGTH) {
+      throw new RangeError(
+        `generateItems received word ${wordIndex} of length ${length}, outside 0..${MAX_WORD_LENGTH}`,
+      );
+    }
+  }
 }
 
 /** Radix character of a sequence's end — it sorts before every letter, so a sequence precedes its extensions. */
@@ -165,7 +194,10 @@ const INSERTION_SORT_THRESHOLD = 24;
  */
 const INITIAL_STACK_RANGES = 16;
 
-/** Orders the sequences with an in-place MSD radix sort. */
+/**
+ * Orders the sequences with an in-place MSD radix sort. Expects the `items`
+ * {@link generateItems} made from the same `wordOffsets`.
+ */
 export function sortItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets: Int32Array): void {
   /**
    * Radix character of each item in the range being scattered, so the in-place
@@ -368,7 +400,8 @@ const MAX_ARCS_PER_STATE = MAX_LETTERS + 1;
 /**
  * Feeds the ordered sequences to an incremental minimal-automaton builder
  * (Daciuk et al., 2000) and returns the resulting arcs. Throws when the items
- * arrive unsorted — {@link sortItems} is what orders them.
+ * arrive unsorted — {@link sortItems} is what orders them. Expects the `items`
+ * {@link generateItems} made from the same `wordOffsets`.
  */
 export function insertItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets: Int32Array): GaddagArcs {
   const builder = new Builder();

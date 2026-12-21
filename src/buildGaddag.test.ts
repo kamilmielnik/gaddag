@@ -354,6 +354,27 @@ describe('generateItems', () => {
 
     expect([...items]).toEqual([(0 << 6) | 1, (0 << 6) | 2, (1 << 6) | 1]);
   });
+
+  it('accepts empty words and words of exactly MAX_WORD_LENGTH', () => {
+    expect(generateItems(Int32Array.from([0, 0, MAX_WORD_LENGTH])).length).toBe(MAX_WORD_LENGTH);
+    expect(generateItems(new Int32Array(0)).length).toBe(0);
+  });
+
+  it('rejects word offsets encodeWords cannot produce instead of aliasing items', () => {
+    // A split of 64 would carry into the word index: (0 << 6) | 64 === (1 << 6) | 0.
+    expect(() => generateItems(Int32Array.from([0, MAX_WORD_LENGTH + 1]))).toThrow(RangeError);
+    expect(() => generateItems(Int32Array.from([0, MAX_WORD_LENGTH + 1]))).toThrow(
+      `word 0 of length ${MAX_WORD_LENGTH + 1}, outside 0..${MAX_WORD_LENGTH}`,
+    );
+    expect(() => generateItems(Int32Array.from([0, 2, 1]))).toThrow('word 1 of length -1');
+    expect(() => generateItems(Int32Array.from([1, 3]))).toThrow('do not start at 0');
+  });
+
+  it('rejects more than MAX_WORDS words, whose indices would overflow the packed item', () => {
+    expect(() => generateItems(new Int32Array(MAX_WORDS + 2))).toThrow(
+      `generateItems supports up to ${MAX_WORDS} words, got ${MAX_WORDS + 1}`,
+    );
+  });
 });
 
 describe('sortItems', () => {

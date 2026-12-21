@@ -4,7 +4,8 @@
 
 Feeds the ordered sequences to an incremental minimal-automaton builder
 (Daciuk et al., 2000) and returns the resulting arcs. Throws when the items
-arrive unsorted — [sortItems](sortItems.md) is what orders them.
+arrive unsorted — [sortItems](sortItems.md) is what orders them. Expects the `items`
+[generateItems](generateItems.md) made from the same `wordOffsets`.
 
 ## Parameters
 

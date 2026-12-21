@@ -171,16 +171,17 @@ export class Gaddag {
 
   /**
    * Checks in one pass over the arcs that they describe a well-formed automaton
-   * within the limits of {@link Gaddag.fromArray}: every letter is in the
-   * alphabet, the arcs of each state ascend by letter, every arc leads
-   * somewhere, every target points at the start of a state that lies before
-   * the state owning the arc — which rules out cycles — no path crosses the
-   * separator twice or runs longer than {@link MAX_WORD_LENGTH} + 1 arcs, and
-   * no state spells more than {@link MAX_WORDS} × {@link MAX_WORD_LENGTH}
-   * sequences, the most a word list can. The alphabet and the root ref are
-   * checked the way {@link Gaddag.deserialize} checks them, and the root may
-   * not have a separator arc. Throws an `Error` naming the first violation.
-   * Costs about 10 milliseconds and 5 MB of scratch memory per million arcs.
+   * within the limits of {@link Gaddag.fromArray}: no label sets a reserved
+   * bit, every letter is in the alphabet, the arcs of each state ascend by
+   * letter, every arc leads somewhere, every target points at the start of a
+   * state that lies before the state owning the arc — which rules out cycles
+   * — no path crosses the separator twice or runs longer than
+   * {@link MAX_WORD_LENGTH} + 1 arcs, and no state spells more than
+   * {@link MAX_WORDS} × {@link MAX_WORD_LENGTH} sequences, the most a word
+   * list can. The alphabet and the root ref are checked the way
+   * {@link Gaddag.deserialize} checks them, and the root may not have a
+   * separator arc. Throws an `Error` naming the first violation. Costs about
+   * 10 milliseconds and 5 MB of scratch memory per million arcs.
    *
    * A traversal of a validated automaton terminates and recurses at most
    * {@link MAX_WORD_LENGTH} + 1 frames deep. One that visits every path can
@@ -403,11 +404,16 @@ const SEPARATOR_BELOW_FLAG = 128;
 
 const HEIGHT_MASK = 127;
 
+/** Label bits that are neither the letter nor LAST_ARC_FLAG — the builder never sets them. */
+const RESERVED_LABEL_BITS = 0xff & ~(LETTER_MASK | LAST_ARC_FLAG);
+
 /**
- * Letters must be in the alphabet and ascend within a state, or `getArc` scans
- * stop at the wrong arc. Every target must lead somewhere — ref 0 is "no such
- * state" — and point at the start of a state that precedes the state owning
- * the arc — the order the builder appends states in — which rules out cycles.
+ * Labels may set only the letter bits and LAST_ARC_FLAG, so that equal
+ * automatons serialize to equal bytes. Letters must be in the alphabet and
+ * ascend within a state, or `getArc` scans stop at the wrong arc. Every target
+ * must lead somewhere — ref 0 is "no such state" — and point at the start of
+ * a state that precedes the state owning the arc — the order the builder
+ * appends states in — which rules out cycles.
  *
  * That order also lets one pass measure every state from the states below it:
  * its height (the arcs on its longest path), the sequences it spells, and
@@ -435,6 +441,10 @@ function assertArcs(arcLabels: Uint8Array, arcTargets: Int32Array, letterCount: 
     const label = arcLabels[index];
     const letter = label & LETTER_MASK;
     const target = arcTargets[index];
+
+    if ((label & RESERVED_LABEL_BITS) !== 0) {
+      throw invalidData(`arc ${index} sets reserved label bits`);
+    }
 
     if (letter > letterCount) {
       throw invalidData(`arc ${index} has letter ${letter}, outside the ${letterCount}-letter alphabet`);
