@@ -49,8 +49,9 @@ export class Gaddag {
    * Empty words and words longer than {@link MAX_WORD_LENGTH} are skipped.
    * Throws a `TypeError` on a non-string entry and a `RangeError` past
    * {@link MAX_LETTERS} distinct UTF-16 code units, {@link MAX_WORDS} kept words,
-   * or 2^30 arcs, the unused sentinel included. On Bun, 2^30 letters across the
-   * kept words is a limit too: it allocates no larger `Int32Array`.
+   * or 2^30 arcs, the unused sentinel included. On Bun, which allocates no typed
+   * array past 4 GiB, 2^30 letters across the kept words and about 750 million
+   * distinct states are limits too.
    *
    * Every GADDAG sequence (`reverse(prefix) [+ ◇ + suffix]`) is enumerated as a
    * compact `(wordIndex << 6) | splitIndex` integer, ordered with an in-place MSD
@@ -159,6 +160,9 @@ export class Gaddag {
    * Multi-byte fields use the platform's native byte order — little-endian on
    * all mainstream JavaScript engines. {@link Gaddag.deserialize} rejects
    * opposite-endian data through its magic-number check.
+   *
+   * Throws a `RangeError` on Bun past about 859 million arcs, whose bytes would
+   * exceed the 4 GiB it can allocate.
    */
   public serialize(): Uint8Array {
     const letterCount = this.charCodes.length;

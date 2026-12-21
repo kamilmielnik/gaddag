@@ -134,6 +134,8 @@ const isWord = (ref & 1) === 1; // true
 | Word count (`MAX_WORDS`) | 33,554,432 (`2^25`) | `Gaddag.fromArray` throws a `RangeError` if more words remain after skipping. A word index and a split position share one 31-bit integer. |
 | Arc count, with the unused sentinel | 1,073,741,824 (`2^30`) | `Gaddag.fromArray` throws a `RangeError`. An arc index and the word-end bit share one 31-bit state ref. Real dictionaries stay far below it, but long random words share little and can add nearly 2,000 arcs each. |
 | Letters in all kept words, on Bun | 1,073,741,824 (`2^30`) | `Gaddag.fromArray` throws a `RangeError`: every letter takes a 4-byte item, and Bun allocates no typed array past 4 GiB. `MAX_WORDS` words fit only if they average 32 letters or fewer. Node.js allocates larger arrays. |
+| Distinct states, on Bun | 751,619,276 (70% of `2^30`) | `Gaddag.fromArray` throws a `RangeError`: the table that finds duplicate states would have to grow past 4 GiB, and Bun allocates no larger typed array. Long random words reach this before the arc limit, because nearly every arc of theirs is a state of its own. |
+| Arc count for `serialize`, on Bun | about 859 million | `serialize` throws a `RangeError`: an arc takes 5 bytes, and Bun allocates no typed array past 4 GiB. |
 
 `MAX_LETTERS` and `MAX_WORD_LENGTH` count UTF-16 code units, not code points. A character outside the Basic Multilingual Plane, such as an emoji or a rare CJK ideograph, is a surrogate pair: it takes two alphabet slots and two of a word's 63 characters. Such words still match correctly, and `hasPrefix` accepts a lone leading surrogate as a prefix.
 

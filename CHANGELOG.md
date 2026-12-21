@@ -20,6 +20,8 @@
 - README: the list of what `Gaddag.deserialize` rejects names a root ref that marks a word end.
 - Docs: `Gaddag.fromArray` and `insertItems` are said to throw a `RangeError` past 2^30 arcs, and the README lists the limit.
 - Docs: `Gaddag.fromArray` is said to throw a `RangeError` past 2^30 letters on Bun, which allocates no larger `Int32Array`, and the README lists the limit.
+- Docs: `Gaddag.fromArray` and `insertItems` are said to throw a `RangeError` past about 750 million distinct states on Bun, and the README lists the limit.
+- Docs: `Gaddag.serialize` is said to throw a `RangeError` past about 859 million arcs on Bun, and the README lists the limit.
 
 ### Security
 
