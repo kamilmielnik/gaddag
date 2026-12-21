@@ -508,10 +508,10 @@ const INITIAL_CAPACITY = 1 << 16;
 /** Refs pack an arc index into 30 bits (`(index << 1) | final` must stay within Int32). */
 const MAX_ARCS = 1 << 30;
 
-/** FNV-1a hash parameters. */
-const FNV_OFFSET_BASIS = 0x811c9dc5;
+/** Low bits of a target ref hashed under one key; the rest shares another key with the letter. */
+const HASH_LOW_BITS = 19;
 
-const FNV_PRIME = 16777619;
+const HASH_LOW_MASK = (1 << HASH_LOW_BITS) - 1;
 
 /** Exported for tests only — {@link insertItems} is the public way to build arcs. */
 export class Builder {
@@ -527,6 +527,9 @@ export class Builder {
   private table: Int32Array;
   private tableHashes: Int32Array;
   private tableCount: number;
+
+  /** Random keys of the state hash, two per arc of a state — see {@link hashPath}. */
+  private readonly hashKeys: Int32Array;
 
   // Temporary (not yet minimized) states along the current insertion path.
   private readonly pathLetters: Uint8Array;
@@ -548,6 +551,7 @@ export class Builder {
     this.table = new Int32Array(INITIAL_CAPACITY);
     this.tableHashes = new Int32Array(INITIAL_CAPACITY);
     this.tableCount = 0;
+    this.hashKeys = createHashKeys();
     this.pathLetters = new Uint8Array(PATH_DEPTH_COUNT * MAX_ARCS_PER_STATE);
     this.pathTargets = new Int32Array(PATH_DEPTH_COUNT * MAX_ARCS_PER_STATE);
     this.pathCounts = new Int32Array(PATH_DEPTH_COUNT);
@@ -656,15 +660,26 @@ export class Builder {
     return (firstArc << 1) | final;
   }
 
+  /**
+   * Multiplies each arc by keys random to this builder, so that no word list
+   * can be crafted to make its states collide and the build take quadratic
+   * time. The keys never reach the output: arcs are laid out in insertion order.
+   *
+   * An arc's 37 bits are split evenly between two keys, because a difference in
+   * the high bits of a factor survives only in the high bits of a product.
+   */
   private hashPath(base: number, count: number): number {
-    let hash = FNV_OFFSET_BASIS ^ count;
+    const { hashKeys, pathLetters, pathTargets } = this;
+    let hash = 0;
 
     for (let index = 0; index < count; ++index) {
-      hash = Math.imul(hash ^ this.pathLetters[base + index], FNV_PRIME);
-      hash = Math.imul(hash ^ this.pathTargets[base + index], FNV_PRIME);
+      const target = pathTargets[base + index];
+      const low = target & HASH_LOW_MASK;
+      const high = (target >>> HASH_LOW_BITS) | (pathLetters[base + index] << (31 - HASH_LOW_BITS));
+      hash = (hash + Math.imul(low, hashKeys[2 * index]) + Math.imul(high, hashKeys[2 * index + 1])) | 0;
     }
 
-    return hash >>> 0;
+    return mixBits(hash);
   }
 
   private equalsPath(firstArc: number, base: number, count: number): boolean {
@@ -740,4 +755,16 @@ export class Builder {
       this.tableHashes[slot] = hash;
     }
   }
+}
+
+function createHashKeys(): Int32Array {
+  return Int32Array.from({ length: 2 * MAX_ARCS_PER_STATE }, () => Math.random() * 2 ** 32);
+}
+
+/** MurmurHash3's finalizer: spreads every bit into the low ones, which pick the slot. */
+function mixBits(value: number): number {
+  let mixed = value;
+  mixed = Math.imul(mixed ^ (mixed >>> 16), 0x85ebca6b);
+  mixed = Math.imul(mixed ^ (mixed >>> 13), 0xc2b2ae35);
+  return mixed ^ (mixed >>> 16);
 }

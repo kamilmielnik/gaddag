@@ -19,6 +19,10 @@
 - Docs: a traversal of a validated automaton is said to go at most `MAX_WORD_LENGTH` + 1 arcs deep, not to recurse as many frames deep. One that also recurses into states without arcs takes a frame more.
 - README: the list of what `Gaddag.deserialize` rejects names a root ref that marks a word end.
 
+### Security
+
+- `Gaddag.fromArray` and `insertItems` could be slowed down by a crafted word list: states were hashed with a fixed function, so words could be chosen to make them all collide, and 1.4 MB of them took half a minute to build. Each build now hashes under random keys of its own. The automaton built is unchanged.
+
 ## [4.0.0] - 2026-12-21
 
 ### Changed

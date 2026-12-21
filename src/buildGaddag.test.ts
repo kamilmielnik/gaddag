@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import { Builder, encodeWords, generateItems, insertItems, scanWords, sortItems } from './buildGaddag.ts';
 import { LAST_ARC_FLAG, LETTER_MASK, MAX_LETTERS, MAX_WORD_LENGTH, MAX_WORDS, SEPARATOR } from './constants.ts';
 import { Gaddag } from './Gaddag.ts';
+import { type GaddagArcs } from './types.ts';
 
 const MULBERRY32_INCREMENT = 0x6d2b79f5;
 const UINT32_RANGE = 2 ** 32;
@@ -660,6 +661,24 @@ describe('Builder', () => {
     expect(() => buildChain(3)).toThrow(RangeError);
     expect(() => buildChain(3)).toThrow('Gaddag supports up to 3 arcs');
     expect(() => buildChain(4)).not.toThrow();
+  });
+
+  it('hashes states under keys of its own, which do not affect the arcs', () => {
+    // A fixed hash would let a crafted word list collide every state and make the build quadratic.
+    function build(): { arcs: GaddagArcs; hashes: Int32Array } {
+      const builder = new Builder();
+      builder.insert(Uint8Array.from([1, 2, 3]), 3);
+      builder.insert(Uint8Array.from([1, 3, 2]), 3);
+      const arcs = builder.finish();
+      return { arcs, hashes: builder['tableHashes'].filter((hash) => hash !== 0).sort() };
+    }
+
+    const first = build();
+    const second = build();
+
+    expect(first.hashes.length).toBeGreaterThan(0);
+    expect(first.hashes).not.toEqual(second.hashes);
+    expect(first.arcs).toEqual(second.arcs);
   });
 });
 
