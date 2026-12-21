@@ -6,7 +6,6 @@ import {
   LETTER_MASK,
   MAX_ARCS_PER_STATE,
   MAX_LETTERS,
-  MAX_SEQUENCE_LENGTH,
   MAX_SEQUENCES,
   MAX_WORD_LENGTH,
   SEPARATOR,
@@ -440,11 +439,27 @@ describe('Gaddag', () => {
       return new Gaddag(arcs, charCodes);
     }
 
-    it('rejects a chain of states deeper than the longest sequence', () => {
-      expect(() => chain(MAX_SEQUENCE_LENGTH, 1).validate()).not.toThrow();
-      expect(() => chain(MAX_SEQUENCE_LENGTH + 1, 1).validate()).toThrow(
-        `is ${MAX_SEQUENCE_LENGTH + 1} arcs deep, deeper than the longest sequence of ${MAX_SEQUENCE_LENGTH}`,
+    it('rejects a path that spells more letters than the longest word', () => {
+      expect(() => chain(MAX_WORD_LENGTH, 1).validate()).not.toThrow();
+      expect(() => chain(MAX_WORD_LENGTH + 1, 1).validate()).toThrow(
+        `spells ${MAX_WORD_LENGTH + 1} letters on one path, more than the ${MAX_WORD_LENGTH} of the longest word`,
       );
+    });
+
+    it('does not count the separator among the letters of a path', () => {
+      // 'a' + separator + 'a' × (letters - 1): one arc more than the path has letters.
+      function split(letters: number): Gaddag {
+        const arcLabels = new Uint8Array(letters + 2).fill(1 | LAST_ARC_FLAG);
+        const arcTargets = Int32Array.from({ length: letters + 2 }, (_, index) => (index - 1) << 1);
+        arcLabels[0] = 0;
+        arcTargets[0] = 0;
+        arcTargets[1] = 1;
+        arcLabels[letters] = SEPARATOR | LAST_ARC_FLAG;
+        return new Gaddag({ arcLabels, arcTargets, rootRef: (letters + 1) << 1 }, Int32Array.from([97]));
+      }
+
+      expect(() => split(MAX_WORD_LENGTH).validate()).not.toThrow();
+      expect(() => split(MAX_WORD_LENGTH + 1).validate()).toThrow(`spells ${MAX_WORD_LENGTH + 1} letters on one path`);
     });
 
     it('rejects a state spelling more sequences than the largest word list', () => {

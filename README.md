@@ -164,7 +164,7 @@ These checks read at most two arc labels, and the constructor then reads the roo
 - no separator arc leads straight to a word end
 - every target points at the start of a state that lies before the state owning the arc, which rules out cycles
 - no path crosses the separator twice
-- no path is longer than `MAX_WORD_LENGTH` + 1 arcs
+- no path spells more than `MAX_WORD_LENGTH` letters, not counting the separator
 - no state spells more sequences than the largest word list `Gaddag.fromArray` accepts: `MAX_WORDS` × `MAX_WORD_LENGTH`, about 2.1 billion
 
 On a validated automaton, `getArc` finds every arc a state has, and a traversal terminates within `MAX_WORD_LENGTH` + 1 levels of recursion. A traversal that visits every path can still meet as many sequences as the largest dictionary, and a few hundred bytes are enough to spell that many, so give one a work budget on bytes you did not write, like the `limit` in [Find all words with a given prefix](#find-all-words-with-a-given-prefix). `validate` does not check that the splits of a word agree with each other: bytes can spell `ba` without `a◇b`, and then `has('ab')` is `true` while `hasPrefix('a')` is `false`. Whether it holds the words you expect is still up to whoever wrote the bytes. Call `validate` once on data you did not serialize yourself, or build from text with `Gaddag.fromArray` instead.

@@ -7,6 +7,7 @@
 - **Breaking:** `sortItems` and `insertItems` throw a `RangeError` when `wordBytes` ends before the last word in `wordOffsets` does. `insertItems` blamed the sort order for it, or returned a wrong automaton.
 - **Breaking:** `sortItems` and `insertItems` throw a `RangeError` when an item points at a word or a split that `wordOffsets` does not have. `sortItems` lost and duplicated items over it, and `insertItems` returned a wrong automaton.
 - **Breaking:** `Gaddag.validate` rejects an unused sentinel at index 0 of the arc arrays that is not zero, so stray data there no longer passes. Everything `Gaddag.serialize` has written from `Gaddag.fromArray` still passes.
+- **Breaking:** `Gaddag.validate` rejects a path that spells more than `MAX_WORD_LENGTH` letters. It capped the arcs of a path at `MAX_WORD_LENGTH` + 1 with or without a separator among them, so a 64-letter word passed. Everything `Gaddag.fromArray` builds still passes.
 
 ### Fixed
 

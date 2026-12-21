@@ -7,8 +7,8 @@ import {
   MAX_ARCS_PER_STATE,
   MAX_CHAR_CODE,
   MAX_LETTERS,
-  MAX_SEQUENCE_LENGTH,
   MAX_SEQUENCES,
+  MAX_WORD_LENGTH,
   SEPARATOR,
 } from './constants.ts';
 import { type GaddagArcs } from './types.ts';
@@ -178,8 +178,8 @@ export class Gaddag {
    * arcs of each state ascend by letter, every arc leads somewhere, every target
    * points at the start of a state that lies before the state owning the arc —
    * which rules out cycles — no separator arc leads straight to a word end, no
-   * path crosses the separator twice or runs longer than
-   * {@link MAX_WORD_LENGTH} + 1 arcs, and no state spells more than
+   * path crosses the separator twice or spells more than
+   * {@link MAX_WORD_LENGTH} letters, and no state spells more than
    * {@link MAX_WORDS} × {@link MAX_WORD_LENGTH} sequences, the most a word list
    * can. The alphabet and the root ref are checked the way
    * {@link Gaddag.deserialize} checks them, and the root may not have a
@@ -413,7 +413,7 @@ function assertSentinel(arcLabels: Uint8Array, arcTargets: Int32Array): void {
   }
 }
 
-/** Bit of a state's shape marking a separator somewhere below it; heights take the 7 bits under it. */
+/** Bit of a state's shape marking a separator somewhere below it; the height takes the 7 bits under it. */
 const SEPARATOR_BELOW_FLAG = 128;
 
 const HEIGHT_MASK = 127;
@@ -432,18 +432,20 @@ const RESERVED_LABEL_BITS = 0xff & ~(LETTER_MASK | LAST_ARC_FLAG);
  * would answer true for a prefix of no word.
  *
  * That order also lets one pass measure every state from the states below it:
- * its height (the arcs on its longest path), the sequences it spells, and
- * whether a separator lies below it. Each is capped at what a word list can
- * produce, and every path ends in a final state — the only arcless target is
- * ref 1 — so the caps bound the work of any traversal.
+ * its height (the most letters on a path below it, not counting the
+ * separator), the sequences it spells, and whether a separator lies below it.
+ * Each is capped at what a word list can produce, and every path ends in a
+ * final state — the only arcless target is ref 1 — so the caps bound the work
+ * of any traversal.
  */
 function assertArcs(arcLabels: Uint8Array, arcTargets: Int32Array, letterCount: number): void {
   const arcCount = arcLabels.length;
   /**
    * Measures of each finished state, indexed by its first arc: its shape — its
    * height, with SEPARATOR_BELOW_FLAG packed in to save a random read per arc —
-   * and the count of sequences it spells. A state has at least one arc, so its
-   * shape is never 0. Index 0 is the arcless leaf, which measures 0 on both.
+   * and the count of sequences it spells. Every state has a letter or a
+   * separator below it, so its shape is never 0. Index 0 is the arcless leaf,
+   * which measures 0 on both.
    */
   const shapes = new Uint8Array(arcCount);
   const sequenceCounts = new Uint32Array(arcCount);
@@ -502,14 +504,14 @@ function assertArcs(arcLabels: Uint8Array, arcTargets: Int32Array, letterCount: 
     }
 
     separatorBelow |= targetSeparatorBelow;
-    height = Math.max(height, (targetShape & HEIGHT_MASK) + 1);
+    height = Math.max(height, (targetShape & HEIGHT_MASK) + (letter === SEPARATOR ? 0 : 1));
     // At most 64 arcs of at most MAX_SEQUENCES + 1 each, so the sum stays exact.
     sequenceCount += (target & 1) + sequenceCounts[targetIndex];
 
     if (label >= LAST_ARC_FLAG) {
-      if (height > MAX_SEQUENCE_LENGTH) {
+      if (height > MAX_WORD_LENGTH) {
         throw invalidData(
-          `state at arc ${stateStart} is ${height} arcs deep, deeper than the longest sequence of ${MAX_SEQUENCE_LENGTH}`,
+          `state at arc ${stateStart} spells ${height} letters on one path, more than the ${MAX_WORD_LENGTH} of the longest word`,
         );
       }
 
