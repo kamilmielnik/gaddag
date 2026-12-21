@@ -17,4 +17,4 @@ mainstream engines):
 | `arcLabels`  | arc count × Uint8    | letter index per arc, `LAST_ARC_FLAG` on the last arc of each state |
 
 The arc count includes the unused sentinel at index 0 of the arc arrays, so
-it is one greater than `Gaddag.arcsCount`.
+it is one greater than `Gaddag.arcsCount`. The sentinel is 0 in both arrays.

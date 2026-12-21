@@ -307,6 +307,22 @@ describe('Gaddag', () => {
       expect(() => empty.validate()).toThrow('arc count 0 below 1');
     });
 
+    it('rejects a sentinel that is not zero', () => {
+      for (const words of [WORDS, []]) {
+        const gaddag = Gaddag.fromArray(words);
+        // No lookup reads index 0, so stray data there would otherwise go unnoticed.
+        const strayLabel = corrupt(gaddag, (arcLabels) => {
+          arcLabels[0] = LAST_ARC_FLAG;
+        });
+        const strayTarget = corrupt(gaddag, (_, arcTargets) => {
+          arcTargets[0] = 1;
+        });
+
+        expect(() => strayLabel.validate()).toThrow('sentinel at index 0 is not zero');
+        expect(() => strayTarget.validate()).toThrow('sentinel at index 0 is not zero');
+      }
+    });
+
     it('rejects an alphabet larger than MAX_LETTERS', () => {
       const gaddag = Gaddag.fromArray(WORDS);
       const charCodes = Int32Array.from({ length: MAX_LETTERS + 1 }, (_, index) => 97 + index);

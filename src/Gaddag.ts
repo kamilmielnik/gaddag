@@ -173,11 +173,11 @@ export class Gaddag {
 
   /**
    * Checks in one pass over the arcs that they describe a well-formed automaton
-   * within the limits of {@link Gaddag.fromArray}: no label sets a reserved
-   * bit, every letter is in the alphabet, the arcs of each state ascend by
-   * letter, every arc leads somewhere, every target points at the start of a
-   * state that lies before the state owning the arc — which rules out cycles
-   * — no separator arc leads straight to a word end, no path crosses the
+   * within the limits of {@link Gaddag.fromArray}: the unused sentinel at index 0
+   * is zero, no label sets a reserved bit, every letter is in the alphabet, the
+   * arcs of each state ascend by letter, every arc leads somewhere, every target
+   * points at the start of a state that lies before the state owning the arc —
+   * which rules out cycles — no separator arc leads straight to a word end, no path crosses the
    * separator twice or runs longer than {@link MAX_WORD_LENGTH} + 1 arcs, and
    * no state spells more than {@link MAX_WORDS} × {@link MAX_WORD_LENGTH}
    * sequences, the most a word list can. The alphabet and the root ref are checked the way
@@ -206,6 +206,7 @@ export class Gaddag {
     assertRootRef(rootRef, arcCount);
     assertAlphabet(charCodes);
     assertStateBoundaries(arcLabels, rootRef);
+    assertSentinel(arcLabels, arcTargets);
     assertRootHasNoSeparatorArc(arcLabels, rootRef);
     assertArcs(arcLabels, arcTargets, charCodes.length);
   }
@@ -401,6 +402,13 @@ function assertStateBoundaries(arcLabels: Uint8Array, rootRef: number): void {
 
   if (rootArcIndex > 1 && arcLabels[rootArcIndex - 1] < LAST_ARC_FLAG) {
     throw invalidData('root ref points into the middle of a state');
+  }
+}
+
+/** Nothing reads the sentinel at index 0, so only this check keeps stray data out of it. */
+function assertSentinel(arcLabels: Uint8Array, arcTargets: Int32Array): void {
+  if (arcLabels[0] !== 0 || arcTargets[0] !== 0) {
+    throw invalidData('unused sentinel at index 0 is not zero');
   }
 }
 

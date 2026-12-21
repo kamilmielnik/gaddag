@@ -155,6 +155,7 @@ These checks read at most two arc labels, and the constructor then reads the roo
 
 [`validate`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#validate) closes that gap in one pass over the arcs ([timings](#performance)). It checks that:
 
+- the unused sentinel at index 0 of the arc arrays is zero
 - no arc label sets a bit other than the letter and `LAST_ARC_FLAG`
 - every letter is in the alphabet
 - the arcs of each state ascend by letter
