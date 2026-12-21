@@ -177,10 +177,11 @@ export class Gaddag {
    * is zero, no label sets a reserved bit, every letter is in the alphabet, the
    * arcs of each state ascend by letter, every arc leads somewhere, every target
    * points at the start of a state that lies before the state owning the arc —
-   * which rules out cycles — no separator arc leads straight to a word end, no path crosses the
-   * separator twice or runs longer than {@link MAX_WORD_LENGTH} + 1 arcs, and
-   * no state spells more than {@link MAX_WORDS} × {@link MAX_WORD_LENGTH}
-   * sequences, the most a word list can. The alphabet and the root ref are checked the way
+   * which rules out cycles — no separator arc leads straight to a word end, no
+   * path crosses the separator twice or runs longer than
+   * {@link MAX_WORD_LENGTH} + 1 arcs, and no state spells more than
+   * {@link MAX_WORDS} × {@link MAX_WORD_LENGTH} sequences, the most a word list
+   * can. The alphabet and the root ref are checked the way
    * {@link Gaddag.deserialize} checks them, and the root may not have a
    * separator arc. Throws an `Error` naming the first violation. Costs about
    * 10 milliseconds and 5 MB of scratch memory per million arcs.
