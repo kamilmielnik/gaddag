@@ -13,6 +13,7 @@
 ### Added
 
 - README: the word-collecting example takes a `limit`, the work budget a traversal of bytes you did not write needs.
+- README: the type declarations need TypeScript 5.0 or later.
 
 ### Fixed
 
