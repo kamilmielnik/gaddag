@@ -319,8 +319,16 @@ function layoutOf(letterCount: number, arcCount: number) {
   return { charCodesOffset, arcTargetsOffset, arcLabelsOffset, byteLength };
 }
 
-/** The root is never a word end — empty words are skipped — so a set word-end bit on the root ref means corruption. */
+/**
+ * The root is never a word end — empty words are skipped — so a set word-end bit on the root ref means corruption.
+ * A ref outside Int32 — reachable through the constructor only — would slip past the bit checks below, which
+ * coerce it: `NaN`, `0.5` and `2 ** 32` all read as arc index 0.
+ */
 function assertRootRef(rootRef: number, arcCount: number): void {
+  if ((rootRef | 0) !== rootRef) {
+    throw invalidData(`root ref ${rootRef} is not a 32-bit integer`);
+  }
+
   if (rootRef < 0) {
     throw invalidData(`negative root ref ${rootRef}`);
   }

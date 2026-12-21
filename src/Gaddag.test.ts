@@ -382,6 +382,17 @@ describe('Gaddag', () => {
       expect(() => oddRoot.validate()).toThrow('marks a word end');
       expect(() => badAlphabet.validate()).toThrow('not an ascending UTF-16 code unit');
     });
+
+    it('rejects a root ref that is not a 32-bit integer, which only the constructor can pass', () => {
+      // Each reads as arc index 0, so without the check an empty automaton would answer hasPrefix('') with true.
+      const empty = Gaddag.fromArray([]);
+
+      for (const rootRef of [Number.NaN, 0.5, 2 ** 32, 2 ** 31, -(2 ** 31) - 2]) {
+        const odd = new Gaddag({ ...empty, rootRef }, empty.charCodes);
+
+        expect(() => odd.validate()).toThrow('is not a 32-bit integer');
+      }
+    });
   });
 
   describe('serialize/deserialize', () => {
