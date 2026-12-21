@@ -510,6 +510,20 @@ describe('sortItems', () => {
     expect(sequences).toEqual(expected);
   });
 
+  it('rejects word bytes that end before the last word does', () => {
+    const wordOffsets = Int32Array.from([0, 2, 3]);
+    const items = generateItems(wordOffsets);
+
+    expect(() => sortItems(items, Uint8Array.from([1, 2]), wordOffsets)).toThrow(RangeError);
+    expect(() => sortItems(items, Uint8Array.from([1, 2]), wordOffsets)).toThrow('span 3 word bytes, got 2');
+    expect(() => sortItems(items, Uint8Array.from([1, 2, 3]), wordOffsets)).not.toThrow();
+  });
+
+  it('accepts an empty word list', () => {
+    expect(() => sortItems(new Int32Array(0), new Uint8Array(0), new Int32Array(0))).not.toThrow();
+    expect(() => sortItems(new Int32Array(0), new Uint8Array(0), new Int32Array(1))).not.toThrow();
+  });
+
   it('rejects word bytes that are not letter indices instead of sorting forever', () => {
     // More one-letter words than the insertion sort takes, so the range reaches the radix scatter.
     const wordOffsets = Int32Array.from({ length: 31 }, (_, index) => index);
@@ -528,6 +542,14 @@ describe('sortItems', () => {
 });
 
 describe('insertItems', () => {
+  it('rejects word bytes that end before the last word does instead of building a wrong automaton', () => {
+    const wordOffsets = Int32Array.from([0, 1]);
+    const items = generateItems(wordOffsets);
+
+    expect(() => insertItems(items, new Uint8Array(0), wordOffsets)).toThrow(RangeError);
+    expect(() => insertItems(items, new Uint8Array(0), wordOffsets)).toThrow('span 1 word bytes, got 0');
+  });
+
   it('produces same-length arc arrays, an even root ref, and a terminated final arc', () => {
     const words = ['car', 'card', 'care'];
     const { wordBytes, wordOffsets } = encodeWords(words, scanWords(words));

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `sortItems` and `insertItems` throw a `RangeError` when `wordBytes` ends before the last word in `wordOffsets` does. `insertItems` blamed the sort order for it, or returned a wrong automaton.
+
 ### Fixed
 
 - `Gaddag.deserialize` docs: `validate` is no longer said to rule out incorrect answers. It bounds traversals, but cannot check that the splits of a word agree.
