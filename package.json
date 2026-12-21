@@ -70,6 +70,7 @@
     "format:fix": "oxfmt --write './src/**/*.{js,ts}' './bench/**/*.{js,ts}'",
     "postbuild": "bun run build:docs",
     "prebuild": "bun run clean",
+    "prepublishOnly": "bun run build",
     "prerelease": "bun run typecheck && bun run test && bun run build",
     "release": "np",
     "test": "bun test",
