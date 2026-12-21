@@ -509,6 +509,22 @@ describe('sortItems', () => {
 
     expect(sequences).toEqual(expected);
   });
+
+  it('rejects word bytes that are not letter indices instead of sorting forever', () => {
+    // More one-letter words than the insertion sort takes, so the range reaches the radix scatter.
+    const wordOffsets = Int32Array.from({ length: 31 }, (_, index) => index);
+    const items = generateItems(wordOffsets);
+
+    for (const letter of [SEPARATOR, MAX_LETTERS + 1, 255]) {
+      const wordBytes = new Uint8Array(30).fill(1);
+      wordBytes[5] = letter;
+
+      expect(() => sortItems(items, wordBytes, wordOffsets)).toThrow(RangeError);
+      expect(() => sortItems(items, wordBytes, wordOffsets)).toThrow(
+        `Gaddag word bytes hold letter indices 1..${MAX_LETTERS}, got ${letter} at 5`,
+      );
+    }
+  });
 });
 
 describe('insertItems', () => {
@@ -540,6 +556,21 @@ describe('insertItems', () => {
     const items = generateItems(wordOffsets);
 
     expect(() => insertItems(items, wordBytes, wordOffsets)).toThrow('sorted order');
+  });
+
+  it('rejects word bytes that are not letter indices instead of writing them into arc labels', () => {
+    // 0 is the separator; 65 would read back as letter 1 with a reserved label bit set.
+    const wordOffsets = Int32Array.from([0, 1, 2]);
+    const items = generateItems(wordOffsets);
+
+    for (const letter of [SEPARATOR, MAX_LETTERS + 2]) {
+      const wordBytes = Uint8Array.from([1, letter]);
+
+      expect(() => insertItems(items, wordBytes, wordOffsets)).toThrow(RangeError);
+      expect(() => insertItems(items, wordBytes, wordOffsets)).toThrow(
+        `Gaddag word bytes hold letter indices 1..${MAX_LETTERS}, got ${letter} at 1`,
+      );
+    }
   });
 });
 

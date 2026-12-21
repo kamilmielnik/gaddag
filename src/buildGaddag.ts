@@ -196,9 +196,12 @@ const INITIAL_STACK_RANGES = 16;
 
 /**
  * Orders the sequences with an in-place MSD radix sort. Expects the `items`
- * {@link generateItems} made from the same `wordOffsets`.
+ * {@link generateItems} made from the same `wordOffsets`. Throws a `RangeError`
+ * when `wordBytes` holds anything but letter indices 1..{@link MAX_LETTERS} —
+ * a larger one has no radix bucket, and the scatter would never finish.
  */
 export function sortItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets: Int32Array): void {
+  assertWordBytes(wordBytes);
   /**
    * Radix character of each item in the range being scattered, so the in-place
    * scatter does not recompute it as items move — 1 byte per item, in place of
@@ -331,6 +334,17 @@ export function sortItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets:
   }
 }
 
+/** Word bytes are letter indices 1..MAX_LETTERS, the only values {@link encodeWords} writes — 0 is the separator. */
+function assertWordBytes(wordBytes: Uint8Array): void {
+  for (let index = 0; index < wordBytes.length; ++index) {
+    const letter = wordBytes[index];
+
+    if (letter < 1 || letter > MAX_LETTERS) {
+      throw new RangeError(`Gaddag word bytes hold letter indices 1..${MAX_LETTERS}, got ${letter} at ${index}`);
+    }
+  }
+}
+
 /** Orders a small range by comparing sequences directly, from `depth` onwards. */
 function sortRangeByInsertion(
   items: Int32Array,
@@ -400,10 +414,13 @@ const MAX_ARCS_PER_STATE = MAX_LETTERS + 1;
 /**
  * Feeds the ordered sequences to an incremental minimal-automaton builder
  * (Daciuk et al., 2000) and returns the resulting arcs. Throws when the items
- * arrive unsorted — {@link sortItems} is what orders them. Expects the `items`
- * {@link generateItems} made from the same `wordOffsets`.
+ * arrive unsorted — {@link sortItems} is what orders them — and a `RangeError`
+ * when `wordBytes` holds anything but letter indices 1..{@link MAX_LETTERS}: a
+ * larger one would spill into a label's flag bits, and 0 is the separator.
+ * Expects the `items` {@link generateItems} made from the same `wordOffsets`.
  */
 export function insertItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets: Int32Array): GaddagArcs {
+  assertWordBytes(wordBytes);
   const builder = new Builder();
   /**
    * Two buffers alternate: the builder keeps the last sequence for its common-prefix
