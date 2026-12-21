@@ -17,6 +17,7 @@
 - `Gaddag.getArc`, and so `has` and `hasPrefix`, scan at most the 64 arcs a state can have. On bytes `validate` would reject, a state without a last arc made every step scan the rest of the array.
 - The `Gaddag` constructor, and so `Gaddag.deserialize`, reads at most the 64 arcs a root can have. On bytes `validate` would reject, a root without a last arc made it read the rest of the array.
 - Docs: a traversal of a validated automaton is said to go at most `MAX_WORD_LENGTH` + 1 arcs deep, not to recurse as many frames deep. One that also recurses into states without arcs takes a frame more.
+- README: the list of what `Gaddag.deserialize` rejects names a root ref that marks a word end.
 
 ## [4.0.0] - 2026-12-21
 

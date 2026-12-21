@@ -145,7 +145,7 @@ Empty words are skipped, and a non-string entry throws a `TypeError`. The same m
 
 - a wrong magic number or byte length
 - a malformed alphabet
-- a root ref outside the arcs or pointing into the middle of a state
+- a root ref that is outside the arcs, points into the middle of a state, or marks a word end
 - an unterminated final arc
 
 These checks read at most two arc labels, and the constructor then reads the root's arcs into a lookup table. Nothing walks the rest, so nothing verifies that the bytes form a well-formed automaton. On bytes that did not come from `Gaddag.serialize`:
