@@ -163,11 +163,11 @@ function assertWordOffsets(wordOffsets: Int32Array): void {
   const wordsCount = wordOffsets.length - 1;
 
   if (wordsCount > MAX_WORDS) {
-    throw new RangeError(`generateItems supports up to ${MAX_WORDS} words, got ${wordsCount}`);
+    throw new RangeError(`Gaddag supports up to ${MAX_WORDS} words, got ${wordsCount}`);
   }
 
   if (wordsCount >= 0 && wordOffsets[0] !== 0) {
-    throw new Error('generateItems received word offsets that do not start at 0');
+    throw new Error('Gaddag word offsets do not start at 0');
   }
 
   for (let wordIndex = 0; wordIndex < wordsCount; ++wordIndex) {
@@ -175,7 +175,7 @@ function assertWordOffsets(wordOffsets: Int32Array): void {
 
     if (length < 0 || length > MAX_WORD_LENGTH) {
       throw new RangeError(
-        `generateItems received word ${wordIndex} of length ${length}, outside 0..${MAX_WORD_LENGTH}`,
+        `Gaddag word offsets hold word ${wordIndex} of length ${length}, outside 0..${MAX_WORD_LENGTH}`,
       );
     }
   }
@@ -197,13 +197,15 @@ const INITIAL_STACK_RANGES = 16;
 
 /**
  * Orders the sequences with an in-place MSD radix sort. Expects the `items`
- * {@link generateItems} made from the same `wordOffsets`. Throws a `RangeError`
+ * {@link generateItems} made from the same `wordOffsets`. Throws when
+ * `wordOffsets` could not have come from {@link encodeWords}, and a `RangeError`
  * when an item points outside the words of `wordOffsets`, or when `wordBytes`
  * ends before the last word does or holds anything but letter indices
  * 1..{@link MAX_LETTERS} — a larger one has no radix bucket, and the scatter
  * would never finish.
  */
 export function sortItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets: Int32Array): void {
+  assertWordOffsets(wordOffsets);
   assertWordBytes(wordBytes, wordOffsets);
   assertItems(items, wordOffsets);
   /**
@@ -450,14 +452,15 @@ const PATH_DEPTH_COUNT = MAX_SEQUENCE_LENGTH + 1;
 /**
  * Feeds the ordered sequences to an incremental minimal-automaton builder
  * (Daciuk et al., 2000) and returns the resulting arcs. Throws when the items
- * arrive unsorted — {@link sortItems} is what orders them — and a `RangeError`
- * when an item points outside the words of `wordOffsets`, or when `wordBytes`
- * ends before the last word does or holds anything but letter indices
- * 1..{@link MAX_LETTERS}: a larger one would spill into a label's flag bits,
- * and 0 is the separator.
+ * arrive unsorted — {@link sortItems} is what orders them — or `wordOffsets`
+ * could not have come from {@link encodeWords}, and a `RangeError` when an item
+ * points outside the words of `wordOffsets`, or when `wordBytes` ends before the
+ * last word does or holds anything but letter indices 1..{@link MAX_LETTERS}: a
+ * larger one would spill into a label's flag bits, and 0 is the separator.
  * Expects the `items` {@link generateItems} made from the same `wordOffsets`.
  */
 export function insertItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets: Int32Array): GaddagArcs {
+  assertWordOffsets(wordOffsets);
   assertWordBytes(wordBytes, wordOffsets);
   assertItems(items, wordOffsets);
   const builder = new Builder();

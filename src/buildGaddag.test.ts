@@ -458,7 +458,7 @@ describe('generateItems', () => {
 
   it('rejects more than MAX_WORDS words, whose indices would overflow the packed item', () => {
     expect(() => generateItems(new Int32Array(MAX_WORDS + 2))).toThrow(
-      `generateItems supports up to ${MAX_WORDS} words, got ${MAX_WORDS + 1}`,
+      `Gaddag supports up to ${MAX_WORDS} words, got ${MAX_WORDS + 1}`,
     );
   });
 });
@@ -524,6 +524,17 @@ describe('sortItems', () => {
     expect(() => sortItems(new Int32Array(0), new Uint8Array(0), new Int32Array(1))).not.toThrow();
   });
 
+  it('rejects word offsets encodeWords cannot produce', () => {
+    const wordBytes = new Uint8Array(MAX_WORD_LENGTH + 1).fill(1);
+    const items = Int32Array.from([1]);
+
+    expect(() => sortItems(items, wordBytes, Int32Array.from([0, MAX_WORD_LENGTH + 1]))).toThrow(
+      `word 0 of length ${MAX_WORD_LENGTH + 1}, outside 0..${MAX_WORD_LENGTH}`,
+    );
+    expect(() => sortItems(items, wordBytes, Int32Array.from([0, 2, 1]))).toThrow('word 1 of length -1');
+    expect(() => sortItems(items, wordBytes, Int32Array.from([1, 3]))).toThrow('do not start at 0');
+  });
+
   it('rejects items made from other word offsets instead of losing some of them', () => {
     const items = generateItems(Int32Array.from([0, 2, 3]));
     const itemsBefore = [...items];
@@ -566,6 +577,18 @@ describe('insertItems', () => {
 
     expect(() => insertItems(items, new Uint8Array(0), wordOffsets)).toThrow(RangeError);
     expect(() => insertItems(items, new Uint8Array(0), wordOffsets)).toThrow('span 1 word bytes, got 0');
+  });
+
+  it('rejects word offsets encodeWords cannot produce instead of building a wrong automaton', () => {
+    const wordBytes = new Uint8Array(MAX_WORD_LENGTH + 1).fill(1);
+    const items = Int32Array.from([1]);
+
+    // A 64-letter word spells a sequence of 65, longer than the builder's insertion path.
+    expect(() => insertItems(items, wordBytes, Int32Array.from([0, MAX_WORD_LENGTH + 1]))).toThrow(
+      `word 0 of length ${MAX_WORD_LENGTH + 1}, outside 0..${MAX_WORD_LENGTH}`,
+    );
+    expect(() => insertItems(items, wordBytes, Int32Array.from([0, 2, 1]))).toThrow('word 1 of length -1');
+    expect(() => insertItems(items, wordBytes, Int32Array.from([1, 3]))).toThrow('do not start at 0');
   });
 
   it('rejects items that address no split of a word instead of building a wrong automaton', () => {
