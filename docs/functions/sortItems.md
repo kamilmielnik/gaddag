@@ -4,9 +4,10 @@
 
 Orders the sequences with an in-place MSD radix sort. Expects the `items`
 [generateItems](generateItems.md) made from the same `wordOffsets`. Throws a `RangeError`
-when `wordBytes` ends before the last word does, or holds anything but letter
-indices 1..[MAX\_LETTERS](../variables/MAX_LETTERS.md) — a larger one has no radix bucket, and the
-scatter would never finish.
+when an item points outside the words of `wordOffsets`, or when `wordBytes`
+ends before the last word does or holds anything but letter indices
+1..[MAX\_LETTERS](../variables/MAX_LETTERS.md) — a larger one has no radix bucket, and the scatter
+would never finish.
 
 ## Parameters
 

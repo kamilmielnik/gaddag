@@ -198,12 +198,14 @@ const INITIAL_STACK_RANGES = 16;
 /**
  * Orders the sequences with an in-place MSD radix sort. Expects the `items`
  * {@link generateItems} made from the same `wordOffsets`. Throws a `RangeError`
- * when `wordBytes` ends before the last word does, or holds anything but letter
- * indices 1..{@link MAX_LETTERS} — a larger one has no radix bucket, and the
- * scatter would never finish.
+ * when an item points outside the words of `wordOffsets`, or when `wordBytes`
+ * ends before the last word does or holds anything but letter indices
+ * 1..{@link MAX_LETTERS} — a larger one has no radix bucket, and the scatter
+ * would never finish.
  */
 export function sortItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets: Int32Array): void {
   assertWordBytes(wordBytes, wordOffsets);
+  assertItems(items, wordOffsets);
   /**
    * Radix character of each item in the range being scattered, so the in-place
    * scatter does not recompute it as items move — 1 byte per item, in place of
@@ -356,6 +358,31 @@ function assertWordBytes(wordBytes: Uint8Array, wordOffsets: Int32Array): void {
   }
 }
 
+/**
+ * Every item must address a word of `wordOffsets` and a split within that word.
+ * Any other reads outside the word, which `sortItems` would answer by losing
+ * items and `insertItems` by building a wrong automaton.
+ */
+function assertItems(items: Int32Array, wordOffsets: Int32Array): void {
+  const wordsCount = Math.max(wordOffsets.length - 1, 0);
+
+  for (let index = 0; index < items.length; ++index) {
+    const item = items[index];
+    const wordIndex = item >>> 6;
+    const split = item & 63;
+
+    if (wordIndex >= wordsCount) {
+      throw new RangeError(`Gaddag item ${index} points at word ${wordIndex} of ${wordsCount}`);
+    }
+
+    const length = wordOffsets[wordIndex + 1] - wordOffsets[wordIndex];
+
+    if (split < 1 || split > length) {
+      throw new RangeError(`Gaddag item ${index} splits word ${wordIndex} of length ${length} at ${split}`);
+    }
+  }
+}
+
 /** Orders a small range by comparing sequences directly, from `depth` onwards. */
 function sortRangeByInsertion(
   items: Int32Array,
@@ -424,13 +451,15 @@ const PATH_DEPTH_COUNT = MAX_SEQUENCE_LENGTH + 1;
  * Feeds the ordered sequences to an incremental minimal-automaton builder
  * (Daciuk et al., 2000) and returns the resulting arcs. Throws when the items
  * arrive unsorted — {@link sortItems} is what orders them — and a `RangeError`
- * when `wordBytes` ends before the last word does, or holds anything but letter
- * indices 1..{@link MAX_LETTERS}: a larger one would spill into a label's flag
- * bits, and 0 is the separator.
+ * when an item points outside the words of `wordOffsets`, or when `wordBytes`
+ * ends before the last word does or holds anything but letter indices
+ * 1..{@link MAX_LETTERS}: a larger one would spill into a label's flag bits,
+ * and 0 is the separator.
  * Expects the `items` {@link generateItems} made from the same `wordOffsets`.
  */
 export function insertItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets: Int32Array): GaddagArcs {
   assertWordBytes(wordBytes, wordOffsets);
+  assertItems(items, wordOffsets);
   const builder = new Builder();
   /**
    * Two buffers alternate: the builder keeps the last sequence for its common-prefix

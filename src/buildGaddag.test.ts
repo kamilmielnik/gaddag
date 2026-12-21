@@ -524,6 +524,24 @@ describe('sortItems', () => {
     expect(() => sortItems(new Int32Array(0), new Uint8Array(0), new Int32Array(1))).not.toThrow();
   });
 
+  it('rejects items made from other word offsets instead of losing some of them', () => {
+    const items = generateItems(Int32Array.from([0, 2, 3]));
+    const itemsBefore = [...items];
+
+    // Word 1 does not exist here.
+    expect(() => sortItems(items, Uint8Array.from([1, 2]), Int32Array.from([0, 2]))).toThrow(RangeError);
+    expect(() => sortItems(items, Uint8Array.from([1, 2]), Int32Array.from([0, 2]))).toThrow(
+      'item 2 points at word 1 of 1',
+    );
+    expect(() => sortItems(items, new Uint8Array(0), new Int32Array(0))).toThrow('item 0 points at word 0 of 0');
+    // Word 0 is one letter long here, so it has no split at 2.
+    expect(() => sortItems(items, Uint8Array.from([1, 2, 3]), Int32Array.from([0, 1, 3]))).toThrow(RangeError);
+    expect(() => sortItems(items, Uint8Array.from([1, 2, 3]), Int32Array.from([0, 1, 3]))).toThrow(
+      'item 1 splits word 0 of length 1 at 2',
+    );
+    expect([...items]).toEqual(itemsBefore);
+  });
+
   it('rejects word bytes that are not letter indices instead of sorting forever', () => {
     // More one-letter words than the insertion sort takes, so the range reaches the radix scatter.
     const wordOffsets = Int32Array.from({ length: 31 }, (_, index) => index);
@@ -548,6 +566,17 @@ describe('insertItems', () => {
 
     expect(() => insertItems(items, new Uint8Array(0), wordOffsets)).toThrow(RangeError);
     expect(() => insertItems(items, new Uint8Array(0), wordOffsets)).toThrow('span 1 word bytes, got 0');
+  });
+
+  it('rejects items that address no split of a word instead of building a wrong automaton', () => {
+    const wordBytes = Uint8Array.from([1, 2]);
+    const wordOffsets = Int32Array.from([0, 1, 2]);
+
+    // Word 7 does not exist, splits start at 1, and a negative item reads as a huge word index.
+    for (const item of [(7 << 6) | 1, 0 << 6, (0 << 6) | 2, -1]) {
+      expect(() => insertItems(Int32Array.from([item]), wordBytes, wordOffsets)).toThrow(RangeError);
+      expect(() => insertItems(Int32Array.from([item]), wordBytes, wordOffsets)).toThrow('Gaddag item 0');
+    }
   });
 
   it('produces same-length arc arrays, an even root ref, and a terminated final arc', () => {
