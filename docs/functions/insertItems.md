@@ -9,6 +9,7 @@ could not have come from [encodeWords](encodeWords.md), and a `RangeError` when 
 points outside the words of `wordOffsets`, or when `wordBytes` ends before the
 last word does or holds anything but letter indices 1..[MAX\_LETTERS](../variables/MAX_LETTERS.md): a
 larger one would spill into a label's flag bits, and 0 is the separator.
+Also throws a `RangeError` past 2^30 arcs, the unused sentinel included.
 Expects the `items` [generateItems](generateItems.md) made from the same `wordOffsets`.
 
 ## Parameters

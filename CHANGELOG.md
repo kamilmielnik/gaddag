@@ -18,6 +18,7 @@
 - The `Gaddag` constructor, and so `Gaddag.deserialize`, reads at most the 64 arcs a root can have. On bytes `validate` would reject, a root without a last arc made it read the rest of the array.
 - Docs: a traversal of a validated automaton is said to go at most `MAX_WORD_LENGTH` + 1 arcs deep, not to recurse as many frames deep. One that also recurses into states without arcs takes a frame more.
 - README: the list of what `Gaddag.deserialize` rejects names a root ref that marks a word end.
+- Docs: `Gaddag.fromArray` and `insertItems` are said to throw a `RangeError` past 2^30 arcs, and the README lists the limit.
 
 ### Security
 

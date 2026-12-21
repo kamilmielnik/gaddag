@@ -457,6 +457,7 @@ const PATH_DEPTH_COUNT = MAX_SEQUENCE_LENGTH + 1;
  * points outside the words of `wordOffsets`, or when `wordBytes` ends before the
  * last word does or holds anything but letter indices 1..{@link MAX_LETTERS}: a
  * larger one would spill into a label's flag bits, and 0 is the separator.
+ * Also throws a `RangeError` past 2^30 arcs, the unused sentinel included.
  * Expects the `items` {@link generateItems} made from the same `wordOffsets`.
  */
 export function insertItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets: Int32Array): GaddagArcs {
