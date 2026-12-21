@@ -49,7 +49,8 @@ export class Gaddag {
    * Empty words and words longer than {@link MAX_WORD_LENGTH} are skipped.
    * Throws a `TypeError` on a non-string entry and a `RangeError` past
    * {@link MAX_LETTERS} distinct UTF-16 code units, {@link MAX_WORDS} kept words,
-   * or 2^30 arcs, the unused sentinel included.
+   * or 2^30 arcs, the unused sentinel included. On Bun, 2^30 letters across the
+   * kept words is a limit too: it allocates no larger `Int32Array`.
    *
    * Every GADDAG sequence (`reverse(prefix) [+ ◇ + suffix]`) is enumerated as a
    * compact `(wordIndex << 6) | splitIndex` integer, ordered with an in-place MSD

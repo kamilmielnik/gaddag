@@ -19,6 +19,7 @@
 - Docs: a traversal of a validated automaton is said to go at most `MAX_WORD_LENGTH` + 1 arcs deep, not to recurse as many frames deep. One that also recurses into states without arcs takes a frame more.
 - README: the list of what `Gaddag.deserialize` rejects names a root ref that marks a word end.
 - Docs: `Gaddag.fromArray` and `insertItems` are said to throw a `RangeError` past 2^30 arcs, and the README lists the limit.
+- Docs: `Gaddag.fromArray` is said to throw a `RangeError` past 2^30 letters on Bun, which allocates no larger `Int32Array`, and the README lists the limit.
 
 ### Security
 
