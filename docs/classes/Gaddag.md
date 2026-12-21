@@ -205,8 +205,8 @@ can. The alphabet and the root ref are checked the way
 separator arc. Throws an `Error` naming the first violation. Costs about
 10 milliseconds and 5 MB of scratch memory per million arcs.
 
-A traversal of a validated automaton terminates and recurses at most
-[MAX\_WORD\_LENGTH](../variables/MAX_WORD_LENGTH.md) + 1 frames deep. One that visits every path can
+A traversal of a validated automaton terminates and goes at most
+[MAX\_WORD\_LENGTH](../variables/MAX_WORD_LENGTH.md) + 1 arcs deep. One that visits every path can
 still meet as many sequences as the largest dictionary `fromArray`
 accepts — about 2.1 billion, spelled by a few hundred bytes — so on bytes
 you did not write, give it a work budget.
