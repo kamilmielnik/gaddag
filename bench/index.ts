@@ -169,12 +169,11 @@ async function readWords(path: string): Promise<string[]> {
 }
 
 /**
- * Each benchmarked operation cycles through this many words spread evenly across
- * the dictionary — querying a single word over and over would only measure a
- * fully cached, branch-predicted best case. Power of two, so cycling is a mask.
+ * Each benchmarked operation goes through this many words spread evenly across
+ * the dictionary — querying a few words over and over would only measure a
+ * fully cached, branch-predicted best case.
  */
-const SAMPLE_SIZE = 1024;
-const SAMPLE_MASK = SAMPLE_SIZE - 1;
+const SAMPLE_SIZE = 8192;
 
 const BENCH_TIME = 1000;
 
@@ -194,42 +193,24 @@ async function runFast(dictionary: Dictionary): Promise<Map<string, number>> {
   const missingPrefixes = presentPrefixes.map((prefix) =>
     perturb(gaddag, prefix, (candidate) => gaddag.hasPrefix(candidate)),
   );
-  const { arcRefs, arcLetters, arcMask } = sampleArcSteps(gaddag, presentWords);
+  const { arcRefs, arcLetters } = sampleArcSteps(gaddag, presentWords);
 
+  /**
+   * Timing a call takes about as long as the call itself here, so every run
+   * makes a whole sample's worth of them. Each run returns a value computed from
+   * all its calls, so that none of them can be optimized away.
+   */
   const bench = new Bench({ time: BENCH_TIME });
-  let hasHitIndex = 0;
-  let hasMissIndex = 0;
-  let prefixHitIndex = 0;
-  let prefixMissIndex = 0;
-  let arcIndex = 0;
-
   bench
-    .add('has (hit)', () => {
-      gaddag.has(presentWords[hasHitIndex]);
-      hasHitIndex = (hasHitIndex + 1) & SAMPLE_MASK;
-    })
-    .add('has (miss)', () => {
-      gaddag.has(missingWords[hasMissIndex]);
-      hasMissIndex = (hasMissIndex + 1) & SAMPLE_MASK;
-    })
-    .add('hasPrefix (hit)', () => {
-      gaddag.hasPrefix(presentPrefixes[prefixHitIndex]);
-      prefixHitIndex = (prefixHitIndex + 1) & SAMPLE_MASK;
-    })
-    .add('hasPrefix (miss)', () => {
-      gaddag.hasPrefix(missingPrefixes[prefixMissIndex]);
-      prefixMissIndex = (prefixMissIndex + 1) & SAMPLE_MASK;
-    })
-    .add('getArc', () => {
-      gaddag.getArc(arcRefs[arcIndex], arcLetters[arcIndex]);
-      arcIndex = (arcIndex + 1) & arcMask;
-    })
-    .add('Gaddag.deserialize (aligned)', () => {
-      Gaddag.deserialize(dictionary.serialized);
-    });
+    .add('has (hit)', () => countWords(gaddag, presentWords))
+    .add('has (miss)', () => countWords(gaddag, missingWords))
+    .add('hasPrefix (hit)', () => countPrefixes(gaddag, presentPrefixes))
+    .add('hasPrefix (miss)', () => countPrefixes(gaddag, missingPrefixes))
+    .add('getArc', () => followArcs(gaddag, arcRefs, arcLetters))
+    .add('Gaddag.deserialize (aligned)', () => deserializeRepeatedly(dictionary.serialized, SAMPLE_SIZE));
 
   await bench.run();
-  return collectResults(bench);
+  return collectResults(bench, (name) => (name === 'getArc' ? arcRefs.length : SAMPLE_SIZE));
 }
 
 function sampleWords(words: string[], count: number): string[] {
@@ -259,9 +240,8 @@ function perturb(gaddag: Gaddag, value: string, matches: (candidate: string) => 
 /**
  * Every (ref, letter) step of walking the sampled words — the root fast path and
  * interior linear scans in the proportion a traversal actually meets them.
- * Truncated to a power of two, so cycling through the pool is a mask.
  */
-function sampleArcSteps(gaddag: Gaddag, words: string[]): { arcRefs: number[]; arcLetters: number[]; arcMask: number } {
+function sampleArcSteps(gaddag: Gaddag, words: string[]): { arcRefs: number[]; arcLetters: number[] } {
   const arcRefs: number[] = [];
   const arcLetters: number[] = [];
 
@@ -276,8 +256,47 @@ function sampleArcSteps(gaddag: Gaddag, words: string[]): { arcRefs: number[]; a
     }
   }
 
-  const size = 1 << Math.floor(Math.log2(arcRefs.length));
-  return { arcRefs: arcRefs.slice(0, size), arcLetters: arcLetters.slice(0, size), arcMask: size - 1 };
+  return { arcRefs, arcLetters };
+}
+
+function countWords(gaddag: Gaddag, words: string[]): number {
+  let count = 0;
+
+  for (const word of words) {
+    count += gaddag.has(word) ? 1 : 0;
+  }
+
+  return count;
+}
+
+function countPrefixes(gaddag: Gaddag, prefixes: string[]): number {
+  let count = 0;
+
+  for (const prefix of prefixes) {
+    count += gaddag.hasPrefix(prefix) ? 1 : 0;
+  }
+
+  return count;
+}
+
+function followArcs(gaddag: Gaddag, refs: number[], letters: number[]): number {
+  let checksum = 0;
+
+  for (let index = 0; index < refs.length; ++index) {
+    checksum ^= gaddag.getArc(refs[index], letters[index]);
+  }
+
+  return checksum;
+}
+
+function deserializeRepeatedly(bytes: Uint8Array, times: number): number {
+  let checksum = 0;
+
+  for (let index = 0; index < times; ++index) {
+    checksum ^= Gaddag.deserialize(bytes).rootRef;
+  }
+
+  return checksum;
 }
 
 const BUILD_ITERATIONS = 5;
@@ -319,7 +338,8 @@ function shiftByOneByte(bytes: Uint8Array): Uint8Array {
   return new Uint8Array(shifted.buffer, 1, bytes.length);
 }
 
-function collectResults(bench: Bench): Map<string, number> {
+/** Operations per second of each task, given how many operations one run of it makes. */
+function collectResults(bench: Bench, operationsPerRun: (name: string) => number = () => 1): Map<string, number> {
   const results = new Map<string, number>();
 
   for (const task of bench.tasks) {
@@ -331,7 +351,7 @@ function collectResults(bench: Bench): Map<string, number> {
       });
     }
 
-    results.set(task.name, result.throughput.mean);
+    results.set(task.name, result.throughput.mean * operationsPerRun(task.name));
   }
 
   return results;
