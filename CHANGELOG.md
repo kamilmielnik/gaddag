@@ -7,6 +7,10 @@
 - **Breaking:** the Bun engine requirement is `>=1.5`.
 - **Breaking:** `Gaddag.validate` rejects more: a path that crosses the separator twice, a path longer than `MAX_WORD_LENGTH` + 1 arcs, and a state that spells more than `MAX_WORDS` × `MAX_WORD_LENGTH` sequences. Everything `Gaddag.fromArray` builds still passes. It takes about 2.5 times as long as before, plus 5 bytes of scratch memory per arc.
 
+### Added
+
+- README: the word-collecting example takes a `limit`, the work budget a traversal of bytes you did not write needs.
+
 ### Fixed
 
 - `Gaddag.validate` rejects a root ref that is not a 32-bit integer. The constructor could pass one such as `NaN`, `0.5`, or `2 ** 32`, which read as arc index 0 and passed `validate`, after which an empty dictionary answered `hasPrefix('')` with `true`.

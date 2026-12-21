@@ -162,7 +162,7 @@ These checks read at most two arc labels. Nothing walks the arcs, so nothing ver
 - no path is longer than `MAX_WORD_LENGTH` + 1 arcs
 - no state spells more sequences than the largest word list `Gaddag.fromArray` accepts: `MAX_WORDS` × `MAX_WORD_LENGTH`, about 2.1 billion
 
-A validated automaton answers lookups consistently, and a traversal of it terminates within `MAX_WORD_LENGTH` + 1 levels of recursion. A traversal that visits every path can still meet as many sequences as the largest dictionary, and a few hundred bytes are enough to spell that many, so give one a work budget on bytes you did not write. Whether it holds the words you expect is still up to whoever wrote the bytes. Call `validate` once on data you did not serialize yourself, or build from text with `Gaddag.fromArray` instead.
+A validated automaton answers lookups consistently, and a traversal of it terminates within `MAX_WORD_LENGTH` + 1 levels of recursion. A traversal that visits every path can still meet as many sequences as the largest dictionary, and a few hundred bytes are enough to spell that many, so give one a work budget on bytes you did not write, like the `limit` in [Find all words with a given prefix](#find-all-words-with-a-given-prefix). Whether it holds the words you expect is still up to whoever wrote the bytes. Call `validate` once on data you did not serialize yourself, or build from text with `Gaddag.fromArray` instead.
 
 ## Examples
 
@@ -208,13 +208,13 @@ Skip `validate` only if you serialized the file yourself. See [Garbage in, garba
 
 A GADDAG stores `reverse(prefix) + ◇ + suffix` paths, so every word starting with a prefix sits behind one separator arc. Follow the reversed prefix, cross `◇`, and collect every suffix.
 
-`collectWords` below recurses as deep as the words are long: at most `MAX_WORD_LENGTH` + 1 frames for a dictionary built from a word list or bytes `validate` has accepted. See [Garbage in, garbage out](#garbage-in-garbage-out).
+`collectWords` below recurses as deep as the words are long: at most `MAX_WORD_LENGTH` + 1 frames for a dictionary built from a word list or bytes `validate` has accepted. Its `limit` is the work budget: every path ends in a word, so the walk follows at most about `MAX_WORD_LENGTH` + 1 arcs per word it collects. Pass one when the bytes are not yours. See [Garbage in, garbage out](#garbage-in-garbage-out).
 
 ```TypeScript
 import { Gaddag, LAST_ARC_FLAG, LETTER_MASK, SEPARATOR } from '@kamilmielnik/gaddag';
 
-function findWordsWithPrefix(gaddag: Gaddag, prefix: string): string[] {
-  if (prefix.length === 0 || !gaddag.hasPrefix(prefix)) {
+function findWordsWithPrefix(gaddag: Gaddag, prefix: string, limit = Infinity): string[] {
+  if (prefix.length === 0 || limit < 1 || !gaddag.hasPrefix(prefix)) {
     return [];
   }
 
@@ -230,11 +230,11 @@ function findWordsWithPrefix(gaddag: Gaddag, prefix: string): string[] {
     words.push(prefix);
   }
 
-  collectWords(gaddag, gaddag.getArc(ref, SEPARATOR), prefix, words);
+  collectWords(gaddag, gaddag.getArc(ref, SEPARATOR), prefix, words, limit);
   return words;
 }
 
-function collectWords(gaddag: Gaddag, ref: number, word: string, words: string[]): void {
+function collectWords(gaddag: Gaddag, ref: number, word: string, words: string[], limit: number): void {
   let index = ref >>> 1;
 
   if (index === 0) {
@@ -242,6 +242,10 @@ function collectWords(gaddag: Gaddag, ref: number, word: string, words: string[]
   }
 
   for (;;) {
+    if (words.length >= limit) {
+      return;
+    }
+
     const label = gaddag.arcLabels[index];
     const target = gaddag.arcTargets[index];
     // No path crosses the separator twice, so every arc past it carries a letter.
@@ -251,7 +255,7 @@ function collectWords(gaddag: Gaddag, ref: number, word: string, words: string[]
       words.push(next);
     }
 
-    collectWords(gaddag, target, next, words);
+    collectWords(gaddag, target, next, words, limit);
 
     if (label & LAST_ARC_FLAG) {
       return;
@@ -262,7 +266,8 @@ function collectWords(gaddag: Gaddag, ref: number, word: string, words: string[]
 }
 
 const gaddag = Gaddag.fromArray(['scrabble', 'scrap', 'solver']);
-findWordsWithPrefix(gaddag, 'scra'); // ['scrabble', 'scrap']
+findWordsWithPrefix(gaddag, 'scra');    // ['scrabble', 'scrap']
+findWordsWithPrefix(gaddag, 'scra', 1); // ['scrabble']
 ```
 
 ## Performance
