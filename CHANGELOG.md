@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- `Gaddag.deserialize` docs: `validate` is no longer said to rule out incorrect answers. It bounds traversals, but cannot check that the splits of a word agree.
+
 ## [4.0.0] - 2026-12-21
 
 ### Changed
@@ -83,6 +89,7 @@
 
 Initial release.
 
+[Unreleased]: https://github.com/kamilmielnik/gaddag/compare/4.0.0...HEAD
 [4.0.0]: https://github.com/kamilmielnik/gaddag/compare/3.0.0...4.0.0
 [3.0.0]: https://github.com/kamilmielnik/gaddag/compare/2.0.0...3.0.0
 [2.0.0]: https://github.com/kamilmielnik/gaddag/compare/1.0.0...2.0.0

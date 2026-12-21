@@ -75,7 +75,8 @@ export class Gaddag {
    * incorrectly, and a traversal you write on top can loop forever on a cycle,
    * overflow the stack on a deep chain, or run practically forever on a small
    * automaton that spells exponentially many words. Call {@link Gaddag.validate}
-   * on data you did not serialize yourself — it rules all of these out.
+   * on data you did not serialize yourself — it bounds every traversal, but does
+   * not check that lookups agree with each other.
    */
   public static deserialize(bytes: Uint8Array): Gaddag {
     const aligned = alignTo4Bytes(bytes);
