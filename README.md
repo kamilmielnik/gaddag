@@ -3,7 +3,7 @@
 
 <a href="https://www.npmjs.com/package/@kamilmielnik/gaddag"><img src="https://img.shields.io/github/package-json/v/kamilmielnik/gaddag" alt="Version" /></a>
 <a href="https://github.com/kamilmielnik/gaddag/blob/master/LICENSE"><img src="https://img.shields.io/npm/l/@kamilmielnik/gaddag" alt="License" /></a>
-<a href="https://bun.sh/"><img src="https://img.shields.io/badge/bun-%3E=1.4-brightgreen.svg" alt="Bun" /></a>
+<a href="https://bun.sh/"><img src="https://img.shields.io/badge/bun-%3E=1.5-brightgreen.svg" alt="Bun" /></a>
 <a href="https://nodejs.org/"><img src="https://img.shields.io/node/v/@kamilmielnik/gaddag" alt="Node version" /></a>
 
 <a href="https://github.com/kamilmielnik/gaddag/actions/workflows/test.yml"><img src="https://github.com/kamilmielnik/gaddag/actions/workflows/test.yml/badge.svg" alt="Test" /></a>

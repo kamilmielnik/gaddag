@@ -1,6 +1,10 @@
 # Changelog
 
-## [3.0.1] - 2026-12-21
+## [4.0.0] - 2026-12-21
+
+### Changed
+
+- **Breaking:** the Bun engine requirement is `>=1.5`.
 
 ### Fixed
 
@@ -68,7 +72,7 @@
 
 Initial release.
 
-[3.0.1]: https://github.com/kamilmielnik/gaddag/compare/3.0.0...3.0.1
+[4.0.0]: https://github.com/kamilmielnik/gaddag/compare/3.0.0...4.0.0
 [3.0.0]: https://github.com/kamilmielnik/gaddag/compare/2.0.0...3.0.0
 [2.0.0]: https://github.com/kamilmielnik/gaddag/compare/1.0.0...2.0.0
 [1.0.0]: https://github.com/kamilmielnik/gaddag/releases/tag/1.0.0
