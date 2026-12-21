@@ -9,6 +9,7 @@
 - **Breaking:** `sortItems` and `insertItems` throw when `wordOffsets` could not have come from `encodeWords`, as `generateItems` does. A word longer than `MAX_WORD_LENGTH` made `insertItems` return a malformed automaton. The errors no longer name `generateItems`.
 - **Breaking:** `Gaddag.validate` rejects an unused sentinel at index 0 of the arc arrays that is not zero, so stray data there no longer passes. Everything `Gaddag.serialize` has written from `Gaddag.fromArray` still passes.
 - **Breaking:** `Gaddag.validate` rejects a path that spells more than `MAX_WORD_LENGTH` letters. It capped the arcs of a path at `MAX_WORD_LENGTH` + 1 with or without a separator among them, so a 64-letter word passed. Everything `Gaddag.fromArray` builds still passes.
+- `Gaddag.fromArray` is about 1.6 to 3.2 times faster on English, German, and Polish dictionaries. The larger ones gain the most. It inserts every distinct prefix of the words once, instead of every split of every word. The automaton and the binary format are unchanged, and data serialized by earlier versions still loads, but the states are stored in another order: `Gaddag.serialize` returns other bytes than before for the same words, so checksums and ETags of them change.
 
 ### Fixed
 
@@ -19,7 +20,7 @@
 - Docs: a traversal of a validated automaton is said to go at most `MAX_WORD_LENGTH` + 1 arcs deep, not to recurse as many frames deep. One that also recurses into states without arcs takes a frame more.
 - README: the list of what `Gaddag.deserialize` rejects names a root ref that marks a word end.
 - Docs: `Gaddag.fromArray` and `insertItems` are said to throw a `RangeError` past 2^30 arcs, and the README lists the limit.
-- Docs: `Gaddag.fromArray` is said to throw a `RangeError` past 2^30 letters on Bun, which allocates no larger `Int32Array`, and the README lists the limit.
+- Docs: `Gaddag.fromArray` is said to throw a `RangeError` past 2^30 distinct prefixes on Bun, and `generateItems` past 2^30 letters, because Bun allocates no larger `Int32Array`. The README lists the limits.
 - Docs: `Gaddag.fromArray` and `insertItems` are said to throw a `RangeError` past about 750 million distinct states on Bun, and the README lists the limit.
 - Docs: `Gaddag.serialize` is said to throw a `RangeError` past about 859 million arcs on Bun, and the README lists the limit.
 

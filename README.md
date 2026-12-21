@@ -67,7 +67,7 @@ Notes:
 - The backing typed arrays are exposed directly. Treat them as read-only: writing to them corrupts the automaton. Given a 4-byte-aligned input, [`Gaddag.deserialize`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#deserialize) returns a `Gaddag` that shares the input's buffer, so treat that buffer as read-only too.
 - `Gaddag.deserialize` runs only cheap format checks. Call [`validate`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#validate) on bytes you did not serialize yourself. See [Garbage in, garbage out](#garbage-in-garbage-out).
 - All exports are named. There is no default export.
-- The build pipeline behind `Gaddag.fromArray` (`scanWords`, `encodeWords`, `generateItems`, `sortItems`, `insertItems`) is exported with its types, for custom tooling.
+- A build pipeline (`scanWords`, `encodeWords`, `generateItems`, `sortItems`, `insertItems`) is exported with its types, for custom tooling. It lists every GADDAG sequence of the words, sorts them, and inserts them one by one. `Gaddag.fromArray` shares its first two steps and then takes a faster route to the same automaton, with the states in another order.
 
 There are two ways to use the API.
 
@@ -133,7 +133,7 @@ const isWord = (ref & 1) === 1; // true
 | Word length (`MAX_WORD_LENGTH`) | 63 | The word is skipped. A split position takes 6 bits, and no board is that long anyway. |
 | Word count (`MAX_WORDS`) | 33,554,432 (`2^25`) | `Gaddag.fromArray` throws a `RangeError` if more words remain after skipping. A word index and a split position share one 31-bit integer. |
 | Arc count, with the unused sentinel | 1,073,741,824 (`2^30`) | `Gaddag.fromArray` throws a `RangeError`. An arc index and the word-end bit share one 31-bit state ref. Real dictionaries stay far below it, but long random words share little and can add nearly 2,000 arcs each. |
-| Letters in all kept words, on Bun | 1,073,741,824 (`2^30`) | `Gaddag.fromArray` throws a `RangeError`: every letter takes a 4-byte item, and Bun allocates no typed array past 4 GiB. `MAX_WORDS` words fit only if they average 32 letters or fewer. Node.js allocates larger arrays. |
+| Distinct prefixes of all kept words, on Bun | 1,073,741,824 (`2^30`) | `Gaddag.fromArray` throws a `RangeError`: every distinct prefix takes a 4-byte entry, and Bun allocates no typed array past 4 GiB. `MAX_WORDS` words always fit if they average 32 letters or fewer. In `generateItems` the limit is `2^30` letters. Node.js allocates larger arrays. |
 | Distinct states, on Bun | 751,619,276 (70% of `2^30`) | `Gaddag.fromArray` throws a `RangeError`: the table that finds duplicate states would have to grow past 4 GiB, and Bun allocates no larger typed array. Long random words reach this before the arc limit, because nearly every arc of theirs is a state of its own. |
 | Arc count for `serialize`, on Bun | about 859 million | `serialize` throws a `RangeError`: an arc takes 5 bytes, and Bun allocates no typed array past 4 GiB. |
 

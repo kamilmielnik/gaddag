@@ -260,12 +260,13 @@ Empty words and words longer than [MAX\_WORD\_LENGTH](../variables/MAX_WORD_LENG
 Throws a `TypeError` on a non-string entry and a `RangeError` past
 [MAX\_LETTERS](../variables/MAX_LETTERS.md) distinct UTF-16 code units, [MAX\_WORDS](../variables/MAX_WORDS.md) kept words,
 or 2^30 arcs, the unused sentinel included. On Bun, which allocates no typed
-array past 4 GiB, 2^30 letters across the kept words and about 750 million
-distinct states are limits too.
+array past 4 GiB, 2^30 distinct prefixes of the kept words and about 750
+million distinct states are limits too.
 
-Every GADDAG sequence (`reverse(prefix) [+ ◇ + suffix]`) is enumerated as a
-compact `(wordIndex << 6) | splitIndex` integer, ordered with an in-place MSD
-radix sort, and fed to an incremental minimal-automaton builder.
+Builds the minimal automaton of the words themselves first, and then adds
+every distinct prefix reversed, with a separator arc to the state the prefix
+leads to. `insertItems` builds the same automaton from every GADDAG sequence,
+with its states in another order.
 
 #### Parameters
 

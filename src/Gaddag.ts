@@ -1,4 +1,5 @@
-import { encodeWords, generateItems, insertItems, mapCharCodesToLetters, scanWords, sortItems } from './buildGaddag.ts';
+import { buildArcs } from './buildArcs.ts';
+import { encodeWords, mapCharCodesToLetters, scanWords } from './buildGaddag.ts';
 import {
   HEADER_BYTES,
   LAST_ARC_FLAG,
@@ -50,20 +51,18 @@ export class Gaddag {
    * Throws a `TypeError` on a non-string entry and a `RangeError` past
    * {@link MAX_LETTERS} distinct UTF-16 code units, {@link MAX_WORDS} kept words,
    * or 2^30 arcs, the unused sentinel included. On Bun, which allocates no typed
-   * array past 4 GiB, 2^30 letters across the kept words and about 750 million
-   * distinct states are limits too.
+   * array past 4 GiB, 2^30 distinct prefixes of the kept words and about 750
+   * million distinct states are limits too.
    *
-   * Every GADDAG sequence (`reverse(prefix) [+ ◇ + suffix]`) is enumerated as a
-   * compact `(wordIndex << 6) | splitIndex` integer, ordered with an in-place MSD
-   * radix sort, and fed to an incremental minimal-automaton builder.
+   * Builds the minimal automaton of the words themselves first, and then adds
+   * every distinct prefix reversed, with a separator arc to the state the prefix
+   * leads to. `insertItems` builds the same automaton from every GADDAG sequence,
+   * with its states in another order.
    */
   public static fromArray(words: readonly string[]): Gaddag {
     const scan = scanWords(words);
-    const { wordBytes, wordOffsets } = encodeWords(words, scan);
-    const items = generateItems(wordOffsets);
-    sortItems(items, wordBytes, wordOffsets);
-    const arcs = insertItems(items, wordBytes, wordOffsets);
-    return new Gaddag(arcs, scan.charCodes);
+    const encoded = encodeWords(words, scan);
+    return new Gaddag(buildArcs(encoded), scan.charCodes);
   }
 
   /**

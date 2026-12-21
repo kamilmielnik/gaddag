@@ -1,6 +1,5 @@
 import {
   LAST_ARC_FLAG,
-  LETTER_MASK,
   MAX_ARCS_PER_STATE,
   MAX_CHAR_CODE,
   MAX_LETTERS,
@@ -138,7 +137,8 @@ function isKeptWord(word: string): boolean {
  * Enumerates every `(word, split)` pair as a packed integer — one per GADDAG
  * sequence. Throws when `wordOffsets` could not have come from
  * {@link encodeWords}: a word index or split position too large for its bits
- * would silently alias another item.
+ * would silently alias another item. Also throws a `RangeError` on Bun past 2^30
+ * letters, because it allocates no typed array past 4 GiB.
  */
 export function generateItems(wordOffsets: Int32Array): Int32Array {
   const wordsCount = wordOffsets.length - 1;
@@ -515,7 +515,14 @@ const HASH_LOW_BITS = 19;
 
 const HASH_LOW_MASK = (1 << HASH_LOW_BITS) - 1;
 
-/** Exported for tests only — {@link insertItems} is the public way to build arcs. */
+/**
+ * Incremental minimal-automaton builder. Not a part of the public API — {@link insertItems} is.
+ *
+ * It keeps one path of temporary states, from the root at depth 0 down. Sorted
+ * sequences go in either whole, through {@link insert}, or arc by arc, through
+ * {@link extend}, {@link accept}, {@link link} and {@link freeze} — then it is the
+ * caller who keeps track of the path and freezes it before {@link finish}.
+ */
 export class Builder {
   // Frozen arcs (1-indexed; index 0 is a sentinel).
   private labels: Uint8Array;
@@ -565,7 +572,7 @@ export class Builder {
 
   /** Inserts a sequence, keeping a reference to it until the next call — the caller must not modify it in between. */
   public insert(sequence: Uint8Array, length: number): void {
-    const { previous, pathCounts, pathFinal } = this;
+    const { previous } = this;
     let commonPrefixLength = 0;
     const maxCommon = Math.min(length, this.previousLength);
 
@@ -591,15 +598,10 @@ export class Builder {
     }
 
     for (let depth = commonPrefixLength; depth < length; ++depth) {
-      const base = depth * MAX_ARCS_PER_STATE;
-      this.pathLetters[base + pathCounts[depth]] = sequence[depth];
-      this.pathTargets[base + pathCounts[depth]] = 0;
-      ++pathCounts[depth];
-      pathCounts[depth + 1] = 0;
-      pathFinal[depth + 1] = 0;
+      this.extend(depth, sequence[depth]);
     }
 
-    pathFinal[length] = 1;
+    this.accept(length);
     this.previous = sequence;
     this.previousLength = length;
   }
@@ -615,11 +617,38 @@ export class Builder {
     return { arcLabels, arcTargets, rootRef };
   }
 
-  /** Minimizes the state at `depth` and patches its parent's dangling arc. */
-  private freeze(depth: number): void {
+  /** Empties the root, whose arcs so far are dropped. The states frozen below it stay available for {@link link}. */
+  public restart(): void {
+    this.pathCounts[0] = 0;
+  }
+
+  /** Adds an arc to the state at `depth`, leading to an empty state at `depth + 1`. */
+  public extend(depth: number, letter: number): void {
+    this.link(depth, letter, 0);
+    this.pathCounts[depth + 1] = 0;
+    this.pathFinal[depth + 1] = 0;
+  }
+
+  /** Marks the state at `depth` as a word end. */
+  public accept(depth: number): void {
+    this.pathFinal[depth] = 1;
+  }
+
+  /** Adds an arc from the state at `depth` to a frozen state. The arcs of a state must come in ascending order. */
+  public link(depth: number, letter: number, ref: number): void {
+    const { pathCounts } = this;
+    const arc = depth * MAX_ARCS_PER_STATE + pathCounts[depth];
+    this.pathLetters[arc] = letter;
+    this.pathTargets[arc] = ref;
+    ++pathCounts[depth];
+  }
+
+  /** Minimizes the state at `depth`, patches its parent's dangling arc, and returns the ref. */
+  public freeze(depth: number): number {
     const ref = this.registerState(depth);
     const parentBase = (depth - 1) * MAX_ARCS_PER_STATE;
     this.pathTargets[parentBase + this.pathCounts[depth - 1] - 1] = ref;
+    return ref;
   }
 
   /** Returns the ref of a frozen state equivalent to the temporary state at `depth`. */
@@ -643,7 +672,8 @@ export class Builder {
         break;
       }
 
-      if (this.equalsPath(existing, base, count)) {
+      // Comparing the hashes first saves a random read of the arcs on most collisions.
+      if (this.tableHashes[slot] === hash && this.equalsPath(existing, base, count)) {
         return (existing << 1) | final;
       }
 
@@ -688,25 +718,18 @@ export class Builder {
   }
 
   private equalsPath(firstArc: number, base: number, count: number): boolean {
-    for (let index = 0; index < count; ++index) {
-      const label = this.labels[firstArc + index];
+    const { labels, pathLetters, pathTargets, targets } = this;
+    let index = 0;
 
-      if ((label & LETTER_MASK) !== this.pathLetters[base + index]) {
-        return false;
-      }
-
-      if (this.targets[firstArc + index] !== this.pathTargets[base + index]) {
-        return false;
-      }
-
-      const isLast = label >= LAST_ARC_FLAG;
-
-      if (isLast !== (index === count - 1)) {
-        return false;
-      }
+    while (
+      index < count &&
+      targets[firstArc + index] === pathTargets[base + index] &&
+      labels[firstArc + index] === (pathLetters[base + index] | (index === count - 1 ? LAST_ARC_FLAG : 0))
+    ) {
+      ++index;
     }
 
-    return true;
+    return index === count;
   }
 
   private appendArcs(base: number, count: number): number {

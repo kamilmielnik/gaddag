@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
 
 import { Builder, encodeWords, generateItems, insertItems, scanWords, sortItems } from './buildGaddag.ts';
 import { LAST_ARC_FLAG, LETTER_MASK, MAX_LETTERS, MAX_WORD_LENGTH, MAX_WORDS, SEPARATOR } from './constants.ts';
@@ -7,6 +7,9 @@ import { type GaddagArcs } from './types.ts';
 
 const MULBERRY32_INCREMENT = 0x6d2b79f5;
 const UINT32_RANGE = 2 ** 32;
+
+/** As many letters as an alphabet can have. */
+const MAX_ALPHABET = Array.from({ length: MAX_LETTERS }, (_, index) => String.fromCharCode(0x21 + index)).join('');
 
 function createSeededRandom(seed: number): () => number {
   let state = seed;
@@ -204,7 +207,7 @@ describe('Gaddag.fromArray', () => {
       'ab',
       'abcdefg',
       'aąbcćeęłńóśźż',
-      Array.from({ length: MAX_LETTERS }, (_, index) => String.fromCharCode(0x21 + index)).join(''),
+      MAX_ALPHABET,
       // NUL is an ordinary code unit, not the separator.
       '\u0000xy',
       // Surrogate pairs: a shared leading surrogate and two trailing ones.
@@ -225,6 +228,45 @@ describe('Gaddag.fromArray', () => {
         expect(() => gaddag.validate()).not.toThrow();
       }
     }
+  });
+
+  it('builds the automaton that inserting every GADDAG sequence builds', () => {
+    const alphabets = ['a', 'ab', 'abcdefg', 'aąbcćeęłńóśźż', MAX_ALPHABET, '💚💙a'];
+
+    for (const [alphabetIndex, letters] of alphabets.entries()) {
+      for (let seed = 1; seed <= 20; ++seed) {
+        const maxLength = seed % 5 === 0 ? MAX_WORD_LENGTH + 5 : 8;
+        const randomWord = createRandomWordGenerator(1000 * alphabetIndex + seed, letters, maxLength);
+        const words = Array.from({ length: 40 * seed }, randomWord);
+        // Unsorted, with repeated and empty words.
+        const unsorted = [...words, '', ...words.slice(0, 20)];
+        const gaddag = Gaddag.fromArray(unsorted);
+
+        expect(() => gaddag.validate()).not.toThrow();
+        expectSameAutomaton(gaddag, buildFromItems(unsorted));
+        expectSameArcs(Gaddag.fromArray([...new Set(words)].sort()), gaddag);
+      }
+    }
+  }, 60_000);
+
+  it('builds the same automaton from long words that share their beginnings or their ends', () => {
+    const randomWord = createRandomWordGenerator(11, 'abc', 6);
+    const shared = 'abcab'.repeat(11);
+    const ends = Array.from({ length: 300 }, randomWord);
+
+    for (const words of [ends.map((end) => shared + end), ends.map((end) => end + shared)]) {
+      const gaddag = Gaddag.fromArray(words);
+
+      expect(() => gaddag.validate()).not.toThrow();
+      expectSameAutomaton(gaddag, buildFromItems(words));
+    }
+  });
+
+  it('leaves the word list as it was', () => {
+    const words = Object.freeze(['b', 'a', 'b', '', 'ab']);
+
+    expect(Gaddag.fromArray(words).has('ab')).toBe(true);
+    expect(words).toEqual(['b', 'a', 'b', '', 'ab']);
   });
 
   it('matches a brute-force dictionary on prefixes', () => {
@@ -281,6 +323,70 @@ describe('Gaddag.fromArray', () => {
     }
   });
 });
+
+/** Builds from the GADDAG sequences one by one — the public pipeline, and what fromArray itself used to do. */
+function buildFromItems(words: string[]): Gaddag {
+  const scan = scanWords(words);
+  const { wordBytes, wordOffsets } = encodeWords(words, scan);
+  const items = generateItems(wordOffsets);
+  sortItems(items, wordBytes, wordOffsets);
+  return new Gaddag(insertItems(items, wordBytes, wordOffsets), scan.charCodes);
+}
+
+function expectSameArcs(actual: Gaddag, expected: Gaddag): void {
+  expect(actual.arcLabels).toEqual(expected.arcLabels);
+  expect(actual.arcTargets).toEqual(expected.arcTargets);
+  expect(actual.rootRef).toBe(expected.rootRef);
+}
+
+/** Walks both automata in step and pairs their states up one to one, whatever order the states are stored in. */
+function expectSameAutomaton(actual: Gaddag, expected: Gaddag): void {
+  expect(actual.charCodes).toEqual(expected.charCodes);
+  expect(actual.arcsCount).toBe(expected.arcsCount);
+
+  const expectedByActual = new Map([[actual.rootRef, expected.rootRef]]);
+  const actualByExpected = new Map([[expected.rootRef, actual.rootRef]]);
+  const pending = [actual.rootRef];
+
+  while (pending.length > 0) {
+    const actualRef = pending.pop() as number;
+    const actualArcs = collectArcs(actual, actualRef);
+    const expectedArcs = collectArcs(expected, expectedByActual.get(actualRef) as number);
+
+    expect(actualArcs.map(({ letter }) => letter)).toEqual(expectedArcs.map(({ letter }) => letter));
+
+    for (const [index, { target }] of actualArcs.entries()) {
+      const expectedTarget = expectedArcs[index].target;
+
+      expect(target & 1).toBe(expectedTarget & 1);
+
+      if (!expectedByActual.has(target) && !actualByExpected.has(expectedTarget)) {
+        expectedByActual.set(target, expectedTarget);
+        actualByExpected.set(expectedTarget, target);
+        pending.push(target);
+      }
+
+      expect(expectedByActual.get(target)).toBe(expectedTarget);
+      expect(actualByExpected.get(expectedTarget)).toBe(target);
+    }
+  }
+}
+
+function collectArcs(gaddag: Gaddag, ref: number): { letter: number; target: number }[] {
+  const arcs: { letter: number; target: number }[] = [];
+  const firstArc = ref >>> 1;
+
+  for (let index = firstArc; firstArc !== 0; ++index) {
+    const label = gaddag.arcLabels[index];
+    arcs.push({ letter: label & LETTER_MASK, target: gaddag.arcTargets[index] });
+
+    if (label >= LAST_ARC_FLAG) {
+      break;
+    }
+  }
+
+  return arcs;
+}
 
 /** Maps each state's first arc index to a signature of its arcs, so identical states collide. */
 function collectStates(gaddag: Gaddag): Map<number, string> {
@@ -661,6 +767,39 @@ describe('Builder', () => {
     expect(() => buildChain(3)).toThrow(RangeError);
     expect(() => buildChain(3)).toThrow('Gaddag supports up to 3 arcs');
     expect(() => buildChain(4)).not.toThrow();
+  });
+
+  it('builds the same arcs from whole sequences and arc by arc', () => {
+    const whole = new Builder();
+    whole.insert(Uint8Array.from([1, SEPARATOR, 2]), 3);
+    whole.insert(Uint8Array.from([1, 2]), 2);
+
+    const stepwise = new Builder();
+    stepwise.extend(0, 2);
+    stepwise.accept(1);
+    const suffixRef = stepwise.freeze(1);
+    const suffixesRef = stepwise.finish().rootRef;
+    stepwise.restart();
+    stepwise.extend(0, 1);
+    stepwise.link(1, SEPARATOR, suffixesRef);
+    stepwise.link(1, 2, suffixRef);
+    stepwise.freeze(1);
+
+    expect(stepwise.finish()).toEqual(whole.finish());
+  });
+
+  it('tells states apart also when all their hashes collide', () => {
+    const randomWord = createRandomWordGenerator(5, 'abc', 6);
+    const words = Array.from({ length: 200 }, randomWord);
+    const expected = Gaddag.fromArray(words);
+    // Keys of 0 hash every state to 0.
+    const random = spyOn(Math, 'random').mockReturnValue(0);
+
+    try {
+      expectSameArcs(Gaddag.fromArray(words), expected);
+    } finally {
+      random.mockRestore();
+    }
   });
 
   it('hashes states under keys of its own, which do not affect the arcs', () => {
