@@ -178,13 +178,16 @@ import { readFile } from 'node:fs/promises';
 import { Gaddag } from '@kamilmielnik/gaddag';
 
 const file = await readFile('dictionary.txt', 'utf-8');
-const lines = file.split('\n').map((line) => line.trim());
+// NFC composes a letter and its combining accent into one character, which \p{L} matches.
+const lines = file.normalize('NFC').split('\n').map((line) => line.trim());
 const gaddag = Gaddag.fromArray(lines.filter((line) => /^\p{L}+$/u.test(line)));
 
 gaddag.has('solver');     // is "solver" in the dictionary?
 gaddag.hasPrefix('scra'); // does any word start with "scra"?
 gaddag.arcsCount;         // number of arcs in the automaton
 ```
+
+Normalize the words you look up the same way if they may hold combining accents.
 
 ### Serialize a GADDAG to a file
 

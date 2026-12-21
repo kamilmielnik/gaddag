@@ -10,6 +10,7 @@
 ### Fixed
 
 - `Gaddag.deserialize` docs: `validate` is no longer said to rule out incorrect answers. It bounds traversals, but cannot check that the splits of a word agree.
+- README: the dictionary-loading example normalizes the file to NFC. Its letter filter silently dropped words spelled with combining accents.
 - `Gaddag.getArc`, and so `has` and `hasPrefix`, scan at most the 64 arcs a state can have. On bytes `validate` would reject, a state without a last arc made every step scan the rest of the array.
 
 ## [4.0.0] - 2026-12-21
