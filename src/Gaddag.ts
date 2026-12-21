@@ -175,10 +175,10 @@ export class Gaddag {
    * bit, every letter is in the alphabet, the arcs of each state ascend by
    * letter, every arc leads somewhere, every target points at the start of a
    * state that lies before the state owning the arc — which rules out cycles
-   * — no path crosses the separator twice or runs longer than
-   * {@link MAX_WORD_LENGTH} + 1 arcs, and no state spells more than
-   * {@link MAX_WORDS} × {@link MAX_WORD_LENGTH} sequences, the most a word
-   * list can. The alphabet and the root ref are checked the way
+   * — no separator arc leads straight to a word end, no path crosses the
+   * separator twice or runs longer than {@link MAX_WORD_LENGTH} + 1 arcs, and
+   * no state spells more than {@link MAX_WORDS} × {@link MAX_WORD_LENGTH}
+   * sequences, the most a word list can. The alphabet and the root ref are checked the way
    * {@link Gaddag.deserialize} checks them, and the root may not have a
    * separator arc. Throws an `Error` naming the first violation. Costs about
    * 10 milliseconds and 5 MB of scratch memory per million arcs.
@@ -413,7 +413,9 @@ const RESERVED_LABEL_BITS = 0xff & ~(LETTER_MASK | LAST_ARC_FLAG);
  * ascend within a state, or `getArc` scans stop at the wrong arc. Every target
  * must lead somewhere — ref 0 is "no such state" — and point at the start of
  * a state that precedes the state owning the arc — the order the builder
- * appends states in — which rules out cycles.
+ * appends states in — which rules out cycles. A separator stands in front of
+ * a non-empty suffix, so its target is never a word end — or `hasPrefix`
+ * would answer true for a prefix of no word.
  *
  * That order also lets one pass measure every state from the states below it:
  * its height (the arcs on its longest path), the sequences it spells, and
@@ -474,6 +476,10 @@ function assertArcs(arcLabels: Uint8Array, arcTargets: Int32Array, letterCount: 
     const targetSeparatorBelow = targetShape & SEPARATOR_BELOW_FLAG;
 
     if (letter === SEPARATOR) {
+      if ((target & 1) === 1) {
+        throw invalidData(`arc ${index} is a separator leading straight to a word end`);
+      }
+
       if (targetSeparatorBelow !== 0) {
         throw invalidData(`arc ${index} is a separator on a path that crosses another separator`);
       }

@@ -5,7 +5,7 @@
 ### Changed
 
 - **Breaking:** the Bun engine requirement is `>=1.5`.
-- **Breaking:** `Gaddag.validate` rejects more: a path that crosses the separator twice, a path longer than `MAX_WORD_LENGTH` + 1 arcs, and a state that spells more than `MAX_WORDS` × `MAX_WORD_LENGTH` sequences. Everything `Gaddag.fromArray` builds still passes. It takes about 3 times as long as before, plus 5 bytes of scratch memory per arc.
+- **Breaking:** `Gaddag.validate` rejects more: a path that crosses the separator twice, a separator arc that leads straight to a word end, a path longer than `MAX_WORD_LENGTH` + 1 arcs, and a state that spells more than `MAX_WORDS` × `MAX_WORD_LENGTH` sequences. Everything `Gaddag.fromArray` builds still passes. It takes about 3 times as long as before, plus 5 bytes of scratch memory per arc.
 - **Breaking:** `Gaddag.validate` rejects an arc label that sets a bit other than the letter and `LAST_ARC_FLAG`.
 - **Breaking:** `generateItems` throws when `wordOffsets` could not have come from `encodeWords` — more than `MAX_WORDS` words, a word longer than `MAX_WORD_LENGTH` or of negative length, or a first offset other than 0 — instead of packing items that alias each other.
 - **Breaking:** `sortItems` and `insertItems` throw a `RangeError` when `wordBytes` holds anything but letter indices 1..`MAX_LETTERS`, the only values `encodeWords` writes. `sortItems` looped forever on a larger one, and `insertItems` wrote it into the reserved bits of an arc label.

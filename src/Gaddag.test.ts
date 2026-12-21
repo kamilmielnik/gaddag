@@ -438,7 +438,39 @@ describe('Gaddag', () => {
 
     it('rejects a path that crosses the separator twice', () => {
       const charCodes = Int32Array.from([97]);
+      // 'a' + separator + 'a'.
       const once = new Gaddag(
+        {
+          arcLabels: Uint8Array.from([0, 1 | LAST_ARC_FLAG, SEPARATOR | LAST_ARC_FLAG, 1 | LAST_ARC_FLAG]),
+          arcTargets: Int32Array.from([0, 1, 1 << 1, 2 << 1]),
+          rootRef: 3 << 1,
+        },
+        charCodes,
+      );
+      // 'a' + separator + separator + 'a'.
+      const twice = new Gaddag(
+        {
+          arcLabels: Uint8Array.from([
+            0,
+            1 | LAST_ARC_FLAG,
+            SEPARATOR | LAST_ARC_FLAG,
+            SEPARATOR | LAST_ARC_FLAG,
+            1 | LAST_ARC_FLAG,
+          ]),
+          arcTargets: Int32Array.from([0, 1, 1 << 1, 2 << 1, 3 << 1]),
+          rootRef: 4 << 1,
+        },
+        charCodes,
+      );
+
+      expect(() => once.validate()).not.toThrow();
+      expect(() => twice.validate()).toThrow('arc 3 is a separator on a path that crosses another separator');
+    });
+
+    it('rejects a separator arc that leads straight to a word end', () => {
+      const charCodes = Int32Array.from([97]);
+      // 'a' + separator, with no suffix behind it: hasPrefix('a') would be true for a prefix of no word.
+      const emptySuffix = new Gaddag(
         {
           arcLabels: Uint8Array.from([0, SEPARATOR | LAST_ARC_FLAG, 1 | LAST_ARC_FLAG]),
           arcTargets: Int32Array.from([0, 1, 1 << 1]),
@@ -446,17 +478,20 @@ describe('Gaddag', () => {
         },
         charCodes,
       );
-      const twice = new Gaddag(
+      // The same word end, on a state that also carries a suffix.
+      const finalWithSuffix = new Gaddag(
         {
-          arcLabels: Uint8Array.from([0, SEPARATOR | LAST_ARC_FLAG, SEPARATOR | LAST_ARC_FLAG, 1 | LAST_ARC_FLAG]),
-          arcTargets: Int32Array.from([0, 1, 1 << 1, 2 << 1]),
+          arcLabels: Uint8Array.from([0, 1 | LAST_ARC_FLAG, SEPARATOR | LAST_ARC_FLAG, 1 | LAST_ARC_FLAG]),
+          arcTargets: Int32Array.from([0, 1, (1 << 1) | 1, 2 << 1]),
           rootRef: 3 << 1,
         },
         charCodes,
       );
 
-      expect(() => once.validate()).not.toThrow();
-      expect(() => twice.validate()).toThrow('arc 2 is a separator on a path that crosses another separator');
+      expect(emptySuffix.hasPrefix('a')).toBe(true);
+      expect(emptySuffix.has('a')).toBe(false);
+      expect(() => emptySuffix.validate()).toThrow('arc 1 is a separator leading straight to a word end');
+      expect(() => finalWithSuffix.validate()).toThrow('arc 2 is a separator leading straight to a word end');
     });
 
     it('rejects the root ref and alphabet faults that deserialize rejects', () => {

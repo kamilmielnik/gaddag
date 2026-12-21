@@ -195,10 +195,10 @@ within the limits of [Gaddag.fromArray](#fromarray): no label sets a reserved
 bit, every letter is in the alphabet, the arcs of each state ascend by
 letter, every arc leads somewhere, every target points at the start of a
 state that lies before the state owning the arc — which rules out cycles
-— no path crosses the separator twice or runs longer than
-[MAX\_WORD\_LENGTH](../variables/MAX_WORD_LENGTH.md) + 1 arcs, and no state spells more than
-[MAX\_WORDS](../variables/MAX_WORDS.md) × [MAX\_WORD\_LENGTH](../variables/MAX_WORD_LENGTH.md) sequences, the most a word
-list can. The alphabet and the root ref are checked the way
+— no separator arc leads straight to a word end, no path crosses the
+separator twice or runs longer than [MAX\_WORD\_LENGTH](../variables/MAX_WORD_LENGTH.md) + 1 arcs, and
+no state spells more than [MAX\_WORDS](../variables/MAX_WORDS.md) × [MAX\_WORD\_LENGTH](../variables/MAX_WORD_LENGTH.md)
+sequences, the most a word list can. The alphabet and the root ref are checked the way
 [Gaddag.deserialize](#deserialize) checks them, and the root may not have a
 separator arc. Throws an `Error` naming the first violation. Costs about
 10 milliseconds and 5 MB of scratch memory per million arcs.

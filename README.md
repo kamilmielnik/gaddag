@@ -158,6 +158,7 @@ These checks read at most two arc labels, and the constructor then reads the roo
 - the arcs of each state ascend by letter
 - every arc has a target
 - the root has no separator arc
+- no separator arc leads straight to a word end
 - every target points at the start of a state that lies before the state owning the arc, which rules out cycles
 - no path crosses the separator twice
 - no path is longer than `MAX_WORD_LENGTH` + 1 arcs
