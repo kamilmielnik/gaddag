@@ -149,19 +149,21 @@ Empty words are skipped, and a non-string entry throws a `TypeError`. The same m
 These checks read at most two arc labels. Nothing walks the arcs, so nothing verifies that the bytes form a well-formed automaton. On bytes that did not come from `Gaddag.serialize`:
 
 - `has`, `hasPrefix`, and `getArc` terminate, but may answer wrong.
-- A traversal you write yourself, like [Find all words with a given prefix](#find-all-words-with-a-given-prefix), can loop forever on a cycle, or overflow the stack on a chain of states deeper than any real word.
+- A traversal you write yourself, like [Find all words with a given prefix](#find-all-words-with-a-given-prefix), can loop forever on a cycle, overflow the stack on a chain of states deeper than any real word, or run practically forever on a small automaton that spells exponentially many words.
 
-[`validate`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#validate) closes that gap in one pass over the arcs ([timings](#performance)). It checks that:
+[`validate`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#validate) narrows that gap in one pass over the arcs ([timings](#performance)). It checks that:
 
 - every letter is in the alphabet
 - the arcs of each state ascend by letter
 - every arc has a target
 - the root has no separator arc
-- every target points at the start of a state that lies before the state owning the arc, which rules out cycles and bounds the depth
+- every target points at the start of a state that lies before the state owning the arc, which rules out cycles
 
 It does not check that a path crosses the separator at most once. That is a property of the word list, not of the automaton, so a traversal of foreign bytes should skip any separator arc it meets after the first, as the example below does.
 
-A validated automaton answers consistently, and every traversal of it terminates. Whether it holds the words you expect is still up to whoever wrote the bytes. Call `validate` once on data you did not serialize yourself, or build from text with `Gaddag.fromArray` instead.
+It does not bound the depth of the automaton or the number of words it spells. A validated automaton can hold a chain of states far deeper than `MAX_WORD_LENGTH`, which overflows the stack of a recursive traversal, or spell more words than any traversal can visit: a few hundred bytes are enough for 2^48 of them. Give a traversal of foreign bytes a depth limit and a work budget.
+
+A validated automaton answers lookups consistently and has no cycles. Whether it holds the words you expect is still up to whoever wrote the bytes. Call `validate` once on data you did not serialize yourself, or build from text with `Gaddag.fromArray` instead.
 
 ## Examples
 
@@ -207,7 +209,7 @@ Skip `validate` only if you serialized the file yourself. See [Garbage in, garba
 
 A GADDAG stores `reverse(prefix) + ◇ + suffix` paths, so every word starting with a prefix sits behind one separator arc. Follow the reversed prefix, cross `◇`, and collect every suffix.
 
-`collectWords` below recurses as deep as the words are long: at most `MAX_WORD_LENGTH` + 1 frames for a dictionary built from a word list. Foreign bytes have no such bound unless `validate` has accepted them. See [Garbage in, garbage out](#garbage-in-garbage-out).
+`collectWords` below recurses as deep as the words are long: at most `MAX_WORD_LENGTH` + 1 frames for a dictionary built from a word list. Foreign bytes have no such bound, even once `validate` has accepted them, and may spell more words than any traversal can collect. See [Garbage in, garbage out](#garbage-in-garbage-out).
 
 ```TypeScript
 import { Gaddag, LAST_ARC_FLAG, LETTER_MASK, SEPARATOR } from '@kamilmielnik/gaddag';

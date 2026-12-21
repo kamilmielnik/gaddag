@@ -14,7 +14,7 @@
 
 ### Added
 
-- `Gaddag.validate`, a one-pass proof that the arcs form a well-formed automaton: every letter is in the alphabet, the arcs of each state ascend by letter, every arc leads somewhere, the root has no separator arc, and every target points at the start of an earlier state, which rules out cycles and bounds the depth of any traversal.
+- `Gaddag.validate`, a one-pass proof that the arcs form a well-formed automaton: every letter is in the alphabet, the arcs of each state ascend by letter, every arc leads somewhere, the root has no separator arc, and every target points at the start of an earlier state, which rules out cycles.
 - README: benchmark tables next to the charts, with the date, runtime, and CPU behind the numbers; `validate` and unaligned `Gaddag.deserialize` are benchmarked alongside `serialize`.
 - `SECURITY.md`.
 

@@ -190,16 +190,20 @@ opposite-endian data through its magic-number check.
 
 > **validate**(): `void`
 
-Proves in one pass over the arcs that they describe a well-formed automaton:
+Checks in one pass over the arcs that they describe a well-formed automaton:
 every letter is in the alphabet, the arcs of each state ascend by letter,
-and every target points at the start of a state that lies before the state
-owning the arc. That last rule rules out cycles and bounds the depth, so
-every traversal terminates. The alphabet and the root ref are checked the
-way [Gaddag.deserialize](#deserialize) checks them, and the root may not have a
-separator arc. It does not prove that a path crosses the separator at most
-once — that is a property of the word list, not of the automaton. Throws
-an `Error` naming the first violation. Costs a few milliseconds per
-million arcs.
+every arc leads somewhere, and every target points at the start of a state
+that lies before the state owning the arc. That last rule rules out cycles.
+The alphabet and the root ref are checked the way [Gaddag.deserialize](#deserialize)
+checks them, and the root may not have a separator arc. Throws an `Error`
+naming the first violation. Costs a few milliseconds per million arcs.
+
+It bounds neither the depth of the automaton nor the number of words it
+spells: a traversal you write on top of foreign bytes can still overflow
+the stack on a deep chain of states, or run practically forever on a few
+hundred bytes that spell exponentially many words — give it a depth limit
+and a work budget. Nor does it check that a path crosses the separator at
+most once — that is a property of the word list, not of the automaton.
 
 #### Returns
 
@@ -220,9 +224,11 @@ Throws an `Error` naming the failed check when the magic number, byte
 length, alphabet, root ref, or final arc is malformed. The arcs themselves
 are trusted — garbage in, garbage out: on bytes not produced by
 [Gaddag.serialize](#serialize), this class's lookups terminate but may answer
-incorrectly, and a traversal you write on top can loop forever on a cycle
-or overflow the stack on a deep chain. Call [Gaddag.validate](#validate) on data
-you did not serialize yourself.
+incorrectly, and a traversal you write on top can loop forever on a cycle,
+overflow the stack on a deep chain, or run practically forever on a small
+automaton that spells exponentially many words. Call [Gaddag.validate](#validate)
+on data you did not serialize yourself — it rules out the cycles, but not
+the rest.
 
 #### Parameters
 

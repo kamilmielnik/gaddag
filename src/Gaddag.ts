@@ -62,9 +62,11 @@ export class Gaddag {
    * length, alphabet, root ref, or final arc is malformed. The arcs themselves
    * are trusted — garbage in, garbage out: on bytes not produced by
    * {@link Gaddag.serialize}, this class's lookups terminate but may answer
-   * incorrectly, and a traversal you write on top can loop forever on a cycle
-   * or overflow the stack on a deep chain. Call {@link Gaddag.validate} on data
-   * you did not serialize yourself.
+   * incorrectly, and a traversal you write on top can loop forever on a cycle,
+   * overflow the stack on a deep chain, or run practically forever on a small
+   * automaton that spells exponentially many words. Call {@link Gaddag.validate}
+   * on data you did not serialize yourself — it rules out the cycles, but not
+   * the rest.
    */
   public static deserialize(bytes: Uint8Array): Gaddag {
     const aligned = alignTo4Bytes(bytes);
@@ -159,16 +161,20 @@ export class Gaddag {
   }
 
   /**
-   * Proves in one pass over the arcs that they describe a well-formed automaton:
+   * Checks in one pass over the arcs that they describe a well-formed automaton:
    * every letter is in the alphabet, the arcs of each state ascend by letter,
-   * and every target points at the start of a state that lies before the state
-   * owning the arc. That last rule rules out cycles and bounds the depth, so
-   * every traversal terminates. The alphabet and the root ref are checked the
-   * way {@link Gaddag.deserialize} checks them, and the root may not have a
-   * separator arc. It does not prove that a path crosses the separator at most
-   * once — that is a property of the word list, not of the automaton. Throws
-   * an `Error` naming the first violation. Costs a few milliseconds per
-   * million arcs.
+   * every arc leads somewhere, and every target points at the start of a state
+   * that lies before the state owning the arc. That last rule rules out cycles.
+   * The alphabet and the root ref are checked the way {@link Gaddag.deserialize}
+   * checks them, and the root may not have a separator arc. Throws an `Error`
+   * naming the first violation. Costs a few milliseconds per million arcs.
+   *
+   * It bounds neither the depth of the automaton nor the number of words it
+   * spells: a traversal you write on top of foreign bytes can still overflow
+   * the stack on a deep chain of states, or run practically forever on a few
+   * hundred bytes that spell exponentially many words — give it a depth limit
+   * and a work budget. Nor does it check that a path crosses the separator at
+   * most once — that is a property of the word list, not of the automaton.
    */
   public validate(): void {
     const { arcLabels, arcTargets, charCodes, rootRef } = this;
@@ -376,8 +382,9 @@ function assertStateBoundaries(arcLabels: Uint8Array, rootRef: number): void {
  * Letters must be in the alphabet and ascend within a state, or `getArc` scans
  * stop at the wrong arc. Every target must lead somewhere — ref 0 is "no such
  * state" — and point at the start of a state that precedes the state owning
- * the arc — the order the builder appends states in — which rules out cycles
- * and bounds the depth of any traversal.
+ * the arc — the order the builder appends states in — which rules out cycles.
+ * It bounds neither the depth nor the number of paths: a chain of states can
+ * be as deep as there are arcs.
  */
 function assertArcs(arcLabels: Uint8Array, arcTargets: Int32Array, letterCount: number): void {
   let stateStart = 1;
