@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.1] - 2026-12-21
+
+### Fixed
+
+- `Gaddag.validate` rejects a root ref that is not a 32-bit integer. The constructor could pass one such as `NaN`, `0.5`, or `2 ** 32`, which read as arc index 0 and passed `validate`, after which an empty dictionary answered `hasPrefix('')` with `true`.
+- The README, `SECURITY.md`, and the `Gaddag.deserialize` and `Gaddag.validate` docs no longer claim that `validate` bounds traversals. It rules out cycles, but bounds neither the depth of the automaton nor the number of words it spells: validated bytes can still overflow the stack of a recursive traversal, or spell exponentially many words. Give a traversal of foreign bytes a depth limit and a work budget.
+- Tests cover the builder's arc limit and the radix-sort stack growth, which went untested while Bun 1.4.0 over-reported line coverage. CI runs on Bun 1.5.0.
+
 ## [3.0.0] - 2026-10-02
 
 ### Changed
@@ -60,6 +68,7 @@
 
 Initial release.
 
+[3.0.1]: https://github.com/kamilmielnik/gaddag/compare/3.0.0...3.0.1
 [3.0.0]: https://github.com/kamilmielnik/gaddag/compare/2.0.0...3.0.0
 [2.0.0]: https://github.com/kamilmielnik/gaddag/compare/1.0.0...2.0.0
 [1.0.0]: https://github.com/kamilmielnik/gaddag/releases/tag/1.0.0
