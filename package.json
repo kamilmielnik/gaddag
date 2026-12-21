@@ -89,6 +89,10 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
+    "minimatch": "^11.0.8",
     "tmp": "^0.2.6"
+  },
+  "patchedDependencies": {
+    "typedoc@0.28.20": "patches/typedoc@0.28.20.patch"
   }
 }
