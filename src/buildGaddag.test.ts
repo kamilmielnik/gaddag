@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import { Builder, encodeWords, generateItems, insertItems, scanWords, sortItems } from './buildGaddag.ts';
-import { LAST_ARC_FLAG, LETTER_MASK, MAX_WORD_LENGTH, MAX_WORDS } from './constants.ts';
+import { LAST_ARC_FLAG, LETTER_MASK, MAX_LETTERS, MAX_WORD_LENGTH, MAX_WORDS, SEPARATOR } from './constants.ts';
 import { Gaddag } from './Gaddag.ts';
 
 const MULBERRY32_INCREMENT = 0x6d2b79f5;
@@ -198,6 +198,34 @@ describe('Gaddag.fromArray', () => {
     }
   });
 
+  it('accepts exactly the GADDAG sequences of the words it keeps', () => {
+    const alphabets = [
+      'ab',
+      'abcdefg',
+      'aąbcćeęłńóśźż',
+      Array.from({ length: MAX_LETTERS }, (_, index) => String.fromCharCode(0x21 + index)).join(''),
+      // NUL is an ordinary code unit, not the separator.
+      '\u0000xy',
+      // Surrogate pairs: a shared leading surrogate and two trailing ones.
+      '💚💙a',
+    ];
+
+    for (const [alphabetIndex, letters] of alphabets.entries()) {
+      for (let seed = 1; seed <= 20; ++seed) {
+        const random = createSeededRandom(100 * alphabetIndex + seed);
+        // Every fifth list also holds words past MAX_WORD_LENGTH, which must be skipped.
+        const maxLength = seed % 5 === 0 ? MAX_WORD_LENGTH + 5 : 8;
+        const randomWord = createRandomWordGenerator(100 * alphabetIndex + seed, letters, maxLength);
+        const words = Array.from({ length: Math.floor(random() * 200) }, randomWord);
+        words.push('', ...words.slice(0, 10));
+        const gaddag = Gaddag.fromArray(words);
+
+        expect(collectSequences(gaddag)).toEqual(spellSequences(gaddag, words));
+        expect(() => gaddag.validate()).not.toThrow();
+      }
+    }
+  });
+
   it('matches a brute-force dictionary on prefixes', () => {
     const randomWord = createRandomWordGenerator(1337, 'abcde', 6);
     const words = new Set<string>();
@@ -275,6 +303,64 @@ function collectStates(gaddag: Gaddag): Map<number, string> {
   }
 
   return states;
+}
+
+/** Every sequence the automaton accepts, sorted, as comma-joined letter indices — 0 is the separator. */
+function collectSequences(gaddag: Gaddag): string[] {
+  const sequences: string[] = [];
+  const path: number[] = [];
+
+  function walk(ref: number): void {
+    let index = ref >>> 1;
+
+    if (index === 0) {
+      return;
+    }
+
+    for (;;) {
+      const label = gaddag.arcLabels[index];
+      const target = gaddag.arcTargets[index];
+      path.push(label & LETTER_MASK);
+
+      if ((target & 1) === 1) {
+        sequences.push(path.join());
+      }
+
+      walk(target);
+      path.pop();
+
+      if (label >= LAST_ARC_FLAG) {
+        return;
+      }
+
+      ++index;
+    }
+  }
+
+  walk(gaddag.rootRef);
+  return sequences.sort();
+}
+
+/** The GADDAG sequences of the words a Gaddag keeps, spelled and sorted like {@link collectSequences}. */
+function spellSequences(gaddag: Gaddag, words: string[]): string[] {
+  const sequences = new Set<string>();
+
+  for (const word of words) {
+    if (word.length === 0 || word.length > MAX_WORD_LENGTH) {
+      continue;
+    }
+
+    // Split by UTF-16 code unit, as the automaton does — not by code point.
+    const letters = word.split('').map((character) => gaddag.getLetter(character.charCodeAt(0)));
+
+    for (let split = 1; split <= letters.length; ++split) {
+      const reversedPrefix = letters.slice(0, split).reverse();
+      const suffix = letters.slice(split);
+      sequences.add((suffix.length > 0 ? [...reversedPrefix, SEPARATOR, ...suffix] : reversedPrefix).join());
+    }
+  }
+
+  return [...sequences].sort();
 }
 
 function collectReachableStates(gaddag: Gaddag): Set<number> {
