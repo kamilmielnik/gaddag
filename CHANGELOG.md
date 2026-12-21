@@ -17,6 +17,7 @@
 ### Fixed
 
 - `Gaddag.validate` rejects a root ref that is not a 32-bit integer. The constructor could pass one such as `NaN`, `0.5`, or `2 ** 32`, which read as arc index 0 and passed `validate`, after which an empty dictionary answered `hasPrefix('')` with `true`.
+- README: a validated automaton is no longer said to answer lookups consistently. `validate` cannot check that the splits of a word agree, so `has('ab')` can be `true` while `hasPrefix('a')` is `false`.
 - `Gaddag.validate` bounds traversals, as the 3.0.0 docs claimed it did. It only ruled out cycles, so bytes it accepted could still overflow the stack of a recursive traversal, or spell exponentially many words in a few hundred bytes. A traversal of a validated automaton now recurses at most `MAX_WORD_LENGTH` + 1 frames deep and meets at most as many sequences as the largest word list.
 - Tests cover the builder's arc limit and the radix-sort stack growth, which went untested while Bun 1.4.0 over-reported line coverage. CI runs on Bun 1.5.0.
 
