@@ -775,6 +775,19 @@ describe('Gaddag', () => {
       expect(unterminated(MAX_ARCS_PER_STATE).has('ba')).toBe(false);
     });
 
+    it('reads no more root arcs than a state can have when no arc ends the root', () => {
+      // The root is a run of unterminated 'a' arcs with a 'b' arc behind them, at the given distance.
+      function unterminatedRoot(distance: number): Gaddag {
+        const arcLabels = new Uint8Array(distance + 2).fill(1);
+        const arcTargets = new Int32Array(distance + 2).fill(1);
+        arcLabels[distance + 1] = 2 | LAST_ARC_FLAG;
+        return new Gaddag({ arcLabels, arcTargets, rootRef: 1 << 1 }, Int32Array.from([97, 98]));
+      }
+
+      expect(unterminatedRoot(MAX_ARCS_PER_STATE - 1).has('b')).toBe(true);
+      expect(unterminatedRoot(MAX_ARCS_PER_STATE).has('b')).toBe(false);
+    });
+
     it('terminates when a target ref points past the arcs', () => {
       const gaddag = Gaddag.fromArray(WORDS);
       const targets = Int32Array.from(gaddag.arcTargets, () => gaddag.arcLabels.length * 2);

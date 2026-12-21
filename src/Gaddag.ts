@@ -135,7 +135,10 @@ export class Gaddag {
     let arcIndex = rootRef >>> 1;
 
     if (arcIndex !== 0) {
-      for (; arcIndex < arcLabels.length; ++arcIndex) {
+      // Capped like the scan in getArc, for the same reason.
+      const end = Math.min(arcIndex + MAX_ARCS_PER_STATE, arcLabels.length);
+
+      for (; arcIndex < end; ++arcIndex) {
         const label = arcLabels[arcIndex];
         this.rootArcs[label & LETTER_MASK] = arcTargets[arcIndex];
 
