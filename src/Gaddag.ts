@@ -427,9 +427,10 @@ const HEIGHT_MASK = 127;
 const RESERVED_LABEL_BITS = 0xff & ~(LETTER_MASK | LAST_ARC_FLAG);
 
 /**
- * Labels may set only the letter bits and LAST_ARC_FLAG, so that equal
- * automatons serialize to equal bytes. Letters must be in the alphabet and
- * ascend within a state, or `getArc` scans stop at the wrong arc. Every target
+ * Labels may set only the letter bits and LAST_ARC_FLAG, because lookups mask
+ * the other bits off and would never reveal stray data there. States the root
+ * does not reach are accepted. Letters must be in the alphabet and ascend
+ * within a state, or `getArc` scans stop at the wrong arc. Every target
  * must lead somewhere — ref 0 is "no such state" — and point at the start of
  * a state that precedes the state owning the arc — the order the builder
  * appends states in — which rules out cycles. A separator stands in front of

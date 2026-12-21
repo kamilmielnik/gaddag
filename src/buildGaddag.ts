@@ -662,12 +662,15 @@ export class Builder {
   }
 
   /**
-   * Multiplies each arc by keys random to this builder, so that no word list
-   * can be crafted to make its states collide and the build take quadratic
-   * time. The keys never reach the output: arcs are laid out in insertion order.
+   * Multiplies each arc by keys random to this builder, so that a word list
+   * crafted without knowing them cannot make all its states collide and the
+   * build take quadratic time. The keys never reach the output: arcs are laid
+   * out in insertion order.
    *
    * An arc's 37 bits are split evenly between two keys, because a difference in
-   * the high bits of a factor survives only in the high bits of a product.
+   * the high bits of a factor survives only in the high bits of a product. At
+   * worst, two states that differ only in the top bit of a 19-bit half collide
+   * with a chance of 1 in 2^14.
    */
   private hashPath(base: number, count: number): number {
     const { hashKeys, pathLetters, pathTargets } = this;
