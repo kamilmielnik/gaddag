@@ -5,7 +5,7 @@
 ### Changed
 
 - **Breaking:** the Bun engine requirement is `>=1.5`.
-- **Breaking:** `Gaddag.validate` rejects more: a path that crosses the separator twice, a separator arc that leads straight to a word end, a path longer than `MAX_WORD_LENGTH` + 1 arcs, and a state that spells more than `MAX_WORDS` × `MAX_WORD_LENGTH` sequences. Everything `Gaddag.fromArray` builds still passes. It takes about 3 times as long as before, plus 5 bytes of scratch memory per arc.
+- **Breaking:** `Gaddag.validate` rejects more: a path that crosses the separator twice, a separator arc that leads straight to a word end, a path longer than `MAX_WORD_LENGTH` + 1 arcs, and a state that spells more than `MAX_WORDS` × `MAX_WORD_LENGTH` sequences. Everything `Gaddag.fromArray` builds still passes. It takes nearly twice as long as before, plus 5 bytes of scratch memory per arc.
 - **Breaking:** `Gaddag.validate` rejects an arc label that sets a bit other than the letter and `LAST_ARC_FLAG`.
 - **Breaking:** `generateItems` throws when `wordOffsets` could not have come from `encodeWords` — more than `MAX_WORDS` words, a word longer than `MAX_WORD_LENGTH` or of negative length, or a first offset other than 0 — instead of packing items that alias each other.
 - **Breaking:** `sortItems` and `insertItems` throw a `RangeError` when `wordBytes` holds anything but letter indices 1..`MAX_LETTERS`, the only values `encodeWords` writes. `sortItems` looped forever on a larger one, and `insertItems` wrote it into the reserved bits of an arc label.
@@ -19,6 +19,7 @@
 
 - `Gaddag.validate` rejects a root ref that is not a 32-bit integer. The constructor could pass one such as `NaN`, `0.5`, or `2 ** 32`, which read as arc index 0 and passed `validate`, after which an empty dictionary answered `hasPrefix('')` with `true`.
 - README: a validated automaton is no longer said to answer lookups consistently. `validate` cannot check that the splits of a word agree, so `has('ab')` can be `true` while `hasPrefix('a')` is `false`.
+- README: `Gaddag.deserialize` is no longer said to read at most two arc labels and walk nothing else. The constructor it calls also reads the root's arcs into a lookup table.
 - `Gaddag.validate` bounds traversals, as the 3.0.0 docs claimed it did. It only ruled out cycles, so bytes it accepted could still overflow the stack of a recursive traversal, or spell exponentially many words in a few hundred bytes. A traversal of a validated automaton now recurses at most `MAX_WORD_LENGTH` + 1 frames deep and meets at most as many sequences as the largest word list.
 - Tests cover the builder's arc limit and the radix-sort stack growth, which went untested while Bun 1.4.0 over-reported line coverage. CI runs on Bun 1.5.0.
 
