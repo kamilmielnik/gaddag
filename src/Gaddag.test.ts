@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 
-import { HEADER_BYTES, LAST_ARC_FLAG, LETTER_MASK, MAX_LETTERS, MAX_WORD_LENGTH, SEPARATOR } from './constants.ts';
+import {
+  HEADER_BYTES,
+  LAST_ARC_FLAG,
+  LETTER_MASK,
+  MAX_LETTERS,
+  MAX_SEQUENCE_LENGTH,
+  MAX_SEQUENCES,
+  MAX_WORD_LENGTH,
+  SEPARATOR,
+} from './constants.ts';
 import { Gaddag } from './Gaddag.ts';
 
 function arcTargetsOf(bytes: Uint8Array): Int32Array {
@@ -372,6 +381,72 @@ describe('Gaddag', () => {
       });
 
       expect(() => emptyPrefix.validate()).toThrow('root state has a separator arc');
+    });
+
+    /**
+     * A chain of `depth` states, each with `fanout` arcs ('a', 'b', …) to the
+     * state below it, ending in a final leaf. Every path is a word, so a state
+     * `k` levels up spells 2^(k+1) - 2 sequences when `fanout` is 2.
+     */
+    function chain(depth: number, fanout: number): Gaddag {
+      const arcLabels = [0];
+      const arcTargets = [0];
+      let below = 1;
+
+      for (let level = 0; level < depth; ++level) {
+        const firstArc = arcLabels.length;
+
+        for (let letter = 1; letter <= fanout; ++letter) {
+          arcLabels.push(letter | (letter === fanout ? LAST_ARC_FLAG : 0));
+          arcTargets.push(below);
+        }
+
+        below = (firstArc << 1) | 1;
+      }
+
+      const charCodes = Int32Array.from({ length: fanout }, (_, index) => 97 + index);
+      const arcs = {
+        arcLabels: Uint8Array.from(arcLabels),
+        arcTargets: Int32Array.from(arcTargets),
+        rootRef: below & ~1,
+      };
+      return new Gaddag(arcs, charCodes);
+    }
+
+    it('rejects a chain of states deeper than the longest sequence', () => {
+      expect(() => chain(MAX_SEQUENCE_LENGTH, 1).validate()).not.toThrow();
+      expect(() => chain(MAX_SEQUENCE_LENGTH + 1, 1).validate()).toThrow(
+        `is ${MAX_SEQUENCE_LENGTH + 1} arcs deep, deeper than the longest sequence of ${MAX_SEQUENCE_LENGTH}`,
+      );
+    });
+
+    it('rejects a state spelling more sequences than the largest word list', () => {
+      // 2^30 - 2 sequences fit under MAX_SEQUENCES; 2^31 - 2 do not.
+      expect(() => chain(29, 2).validate()).not.toThrow();
+      expect(() => chain(30, 2).validate()).toThrow(`spells ${2 ** 31 - 2} sequences, more than the ${MAX_SEQUENCES}`);
+    });
+
+    it('rejects a path that crosses the separator twice', () => {
+      const charCodes = Int32Array.from([97]);
+      const once = new Gaddag(
+        {
+          arcLabels: Uint8Array.from([0, SEPARATOR | LAST_ARC_FLAG, 1 | LAST_ARC_FLAG]),
+          arcTargets: Int32Array.from([0, 1, 1 << 1]),
+          rootRef: 2 << 1,
+        },
+        charCodes,
+      );
+      const twice = new Gaddag(
+        {
+          arcLabels: Uint8Array.from([0, SEPARATOR | LAST_ARC_FLAG, SEPARATOR | LAST_ARC_FLAG, 1 | LAST_ARC_FLAG]),
+          arcTargets: Int32Array.from([0, 1, 1 << 1, 2 << 1]),
+          rootRef: 3 << 1,
+        },
+        charCodes,
+      );
+
+      expect(() => once.validate()).not.toThrow();
+      expect(() => twice.validate()).toThrow('arc 2 is a separator on a path that crosses another separator');
     });
 
     it('rejects the root ref and alphabet faults that deserialize rejects', () => {

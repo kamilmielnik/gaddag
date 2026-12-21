@@ -14,6 +14,12 @@ export const MAX_WORD_LENGTH = 63;
  */
 export const MAX_WORDS = 33_554_432;
 
+/** A GADDAG sequence is at most a maximum-length word behind its separator. */
+export const MAX_SEQUENCE_LENGTH = MAX_WORD_LENGTH + 1;
+
+/** A word contributes one GADDAG sequence per letter, so no word list spells more sequences than this. */
+export const MAX_SEQUENCES = MAX_WORDS * MAX_WORD_LENGTH;
+
 /** Arc label bit marking the last arc of a state. */
 export const LAST_ARC_FLAG = 128;
 

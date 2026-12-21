@@ -3,6 +3,7 @@ import {
   LETTER_MASK,
   MAX_CHAR_CODE,
   MAX_LETTERS,
+  MAX_SEQUENCE_LENGTH,
   MAX_WORD_LENGTH,
   MAX_WORDS,
   SEPARATOR,
@@ -358,9 +359,6 @@ function charAt(item: number, depth: number, wordBytes: Uint8Array, wordOffsets:
 
   return depth <= wordOffsets[wordIndex + 1] - offset ? wordBytes[offset + depth - 1] + 1 : END_OF_SEQUENCE;
 }
-
-/** A GADDAG sequence is at most a maximum-length word behind its separator. */
-const MAX_SEQUENCE_LENGTH = MAX_WORD_LENGTH + 1;
 
 /** States along an insertion path sit at depths 0 (root) through MAX_SEQUENCE_LENGTH (deepest leaf). */
 const PATH_DEPTH_COUNT = MAX_SEQUENCE_LENGTH + 1;

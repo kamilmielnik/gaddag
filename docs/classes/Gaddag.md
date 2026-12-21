@@ -190,20 +190,23 @@ opposite-endian data through its magic-number check.
 
 > **validate**(): `void`
 
-Checks in one pass over the arcs that they describe a well-formed automaton:
-every letter is in the alphabet, the arcs of each state ascend by letter,
-every arc leads somewhere, and every target points at the start of a state
-that lies before the state owning the arc. That last rule rules out cycles.
-The alphabet and the root ref are checked the way [Gaddag.deserialize](#deserialize)
-checks them, and the root may not have a separator arc. Throws an `Error`
-naming the first violation. Costs a few milliseconds per million arcs.
+Checks in one pass over the arcs that they describe a well-formed automaton
+within the limits of [Gaddag.fromArray](#fromarray): every letter is in the
+alphabet, the arcs of each state ascend by letter, every arc leads
+somewhere, every target points at the start of a state that lies before
+the state owning the arc — which rules out cycles — no path crosses the
+separator twice or runs longer than [MAX\_WORD\_LENGTH](../variables/MAX_WORD_LENGTH.md) + 1 arcs, and
+no state spells more than [MAX\_WORDS](../variables/MAX_WORDS.md) × [MAX\_WORD\_LENGTH](../variables/MAX_WORD_LENGTH.md)
+sequences, the most a word list can. The alphabet and the root ref are
+checked the way [Gaddag.deserialize](#deserialize) checks them, and the root may
+not have a separator arc. Throws an `Error` naming the first violation.
+Costs about 10 milliseconds and 5 MB of scratch memory per million arcs.
 
-It bounds neither the depth of the automaton nor the number of words it
-spells: a traversal you write on top of foreign bytes can still overflow
-the stack on a deep chain of states, or run practically forever on a few
-hundred bytes that spell exponentially many words — give it a depth limit
-and a work budget. Nor does it check that a path crosses the separator at
-most once — that is a property of the word list, not of the automaton.
+A traversal of a validated automaton terminates and recurses at most
+[MAX\_WORD\_LENGTH](../variables/MAX_WORD_LENGTH.md) + 1 frames deep. One that visits every path can
+still meet as many sequences as the largest dictionary `fromArray`
+accepts — about 2.1 billion, spelled by a few hundred bytes — so on bytes
+you did not write, give it a work budget.
 
 #### Returns
 
@@ -227,8 +230,7 @@ are trusted — garbage in, garbage out: on bytes not produced by
 incorrectly, and a traversal you write on top can loop forever on a cycle,
 overflow the stack on a deep chain, or run practically forever on a small
 automaton that spells exponentially many words. Call [Gaddag.validate](#validate)
-on data you did not serialize yourself — it rules out the cycles, but not
-the rest.
+on data you did not serialize yourself — it rules all of these out.
 
 #### Parameters
 

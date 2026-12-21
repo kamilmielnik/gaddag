@@ -1,5 +1,15 @@
 import { encodeWords, generateItems, insertItems, mapCharCodesToLetters, scanWords, sortItems } from './buildGaddag.ts';
-import { HEADER_BYTES, LAST_ARC_FLAG, LETTER_MASK, MAGIC, MAX_CHAR_CODE, MAX_LETTERS, SEPARATOR } from './constants.ts';
+import {
+  HEADER_BYTES,
+  LAST_ARC_FLAG,
+  LETTER_MASK,
+  MAGIC,
+  MAX_CHAR_CODE,
+  MAX_LETTERS,
+  MAX_SEQUENCE_LENGTH,
+  MAX_SEQUENCES,
+  SEPARATOR,
+} from './constants.ts';
 import { type GaddagArcs } from './types.ts';
 
 /**
@@ -65,8 +75,7 @@ export class Gaddag {
    * incorrectly, and a traversal you write on top can loop forever on a cycle,
    * overflow the stack on a deep chain, or run practically forever on a small
    * automaton that spells exponentially many words. Call {@link Gaddag.validate}
-   * on data you did not serialize yourself — it rules out the cycles, but not
-   * the rest.
+   * on data you did not serialize yourself — it rules all of these out.
    */
   public static deserialize(bytes: Uint8Array): Gaddag {
     const aligned = alignTo4Bytes(bytes);
@@ -161,20 +170,23 @@ export class Gaddag {
   }
 
   /**
-   * Checks in one pass over the arcs that they describe a well-formed automaton:
-   * every letter is in the alphabet, the arcs of each state ascend by letter,
-   * every arc leads somewhere, and every target points at the start of a state
-   * that lies before the state owning the arc. That last rule rules out cycles.
-   * The alphabet and the root ref are checked the way {@link Gaddag.deserialize}
-   * checks them, and the root may not have a separator arc. Throws an `Error`
-   * naming the first violation. Costs a few milliseconds per million arcs.
+   * Checks in one pass over the arcs that they describe a well-formed automaton
+   * within the limits of {@link Gaddag.fromArray}: every letter is in the
+   * alphabet, the arcs of each state ascend by letter, every arc leads
+   * somewhere, every target points at the start of a state that lies before
+   * the state owning the arc — which rules out cycles — no path crosses the
+   * separator twice or runs longer than {@link MAX_WORD_LENGTH} + 1 arcs, and
+   * no state spells more than {@link MAX_WORDS} × {@link MAX_WORD_LENGTH}
+   * sequences, the most a word list can. The alphabet and the root ref are
+   * checked the way {@link Gaddag.deserialize} checks them, and the root may
+   * not have a separator arc. Throws an `Error` naming the first violation.
+   * Costs about 10 milliseconds and 5 MB of scratch memory per million arcs.
    *
-   * It bounds neither the depth of the automaton nor the number of words it
-   * spells: a traversal you write on top of foreign bytes can still overflow
-   * the stack on a deep chain of states, or run practically forever on a few
-   * hundred bytes that spell exponentially many words — give it a depth limit
-   * and a work budget. Nor does it check that a path crosses the separator at
-   * most once — that is a property of the word list, not of the automaton.
+   * A traversal of a validated automaton terminates and recurses at most
+   * {@link MAX_WORD_LENGTH} + 1 frames deep. One that visits every path can
+   * still meet as many sequences as the largest dictionary `fromArray`
+   * accepts — about 2.1 billion, spelled by a few hundred bytes — so on bytes
+   * you did not write, give it a work budget.
    */
   public validate(): void {
     const { arcLabels, arcTargets, charCodes, rootRef } = this;
@@ -191,8 +203,8 @@ export class Gaddag {
     assertRootRef(rootRef, arcCount);
     assertAlphabet(charCodes);
     assertStateBoundaries(arcLabels, rootRef);
-    assertArcs(arcLabels, arcTargets, charCodes.length);
     assertRootHasNoSeparatorArc(arcLabels, rootRef);
+    assertArcs(arcLabels, arcTargets, charCodes.length);
   }
 
   /** Returns whether `word` is in the dictionary. The empty string never is. */
@@ -386,21 +398,43 @@ function assertStateBoundaries(arcLabels: Uint8Array, rootRef: number): void {
   }
 }
 
+/** Bit of a state's shape marking a separator somewhere below it; heights take the 7 bits under it. */
+const SEPARATOR_BELOW_FLAG = 128;
+
+const HEIGHT_MASK = 127;
+
 /**
  * Letters must be in the alphabet and ascend within a state, or `getArc` scans
  * stop at the wrong arc. Every target must lead somewhere — ref 0 is "no such
  * state" — and point at the start of a state that precedes the state owning
  * the arc — the order the builder appends states in — which rules out cycles.
- * It bounds neither the depth nor the number of paths: a chain of states can
- * be as deep as there are arcs.
+ *
+ * That order also lets one pass measure every state from the states below it:
+ * its height (the arcs on its longest path), the sequences it spells, and
+ * whether a separator lies below it. Each is capped at what a word list can
+ * produce, and every path ends in a final state — the only arcless target is
+ * ref 1 — so the caps bound the work of any traversal.
  */
 function assertArcs(arcLabels: Uint8Array, arcTargets: Int32Array, letterCount: number): void {
+  const arcCount = arcLabels.length;
+  /**
+   * Measures of each finished state, indexed by its first arc: its shape — its
+   * height, with SEPARATOR_BELOW_FLAG packed in to save a random read per arc —
+   * and the count of sequences it spells. A state has at least one arc, so its
+   * shape is never 0. Index 0 is the arcless leaf, which measures 0 on both.
+   */
+  const shapes = new Uint8Array(arcCount);
+  const sequenceCounts = new Uint32Array(arcCount);
   let stateStart = 1;
   let previousLetter = -1;
+  let height = 0;
+  let sequenceCount = 0;
+  let separatorBelow = 0;
 
-  for (let index = 1; index < arcLabels.length; ++index) {
+  for (let index = 1; index < arcCount; ++index) {
     const label = arcLabels[index];
     const letter = label & LETTER_MASK;
+    const target = arcTargets[index];
 
     if (letter > letterCount) {
       throw invalidData(`arc ${index} has letter ${letter}, outside the ${letterCount}-letter alphabet`);
@@ -410,23 +444,58 @@ function assertArcs(arcLabels: Uint8Array, arcTargets: Int32Array, letterCount: 
       throw invalidData(`arc ${index} breaks the letter order of its state`);
     }
 
-    if (arcTargets[index] === 0) {
+    if (target === 0) {
       throw invalidData(`arc ${index} leads nowhere`);
     }
 
-    const targetIndex = arcTargets[index] >>> 1;
+    const targetIndex = target >>> 1;
 
     if (targetIndex >= stateStart) {
-      throw invalidData(`arc ${index} targets ref ${arcTargets[index]}, which does not precede its own state`);
+      throw invalidData(`arc ${index} targets ref ${target}, which does not precede its own state`);
     }
 
-    if (targetIndex > 1 && arcLabels[targetIndex - 1] < LAST_ARC_FLAG) {
+    const targetShape = shapes[targetIndex];
+
+    // Every index before stateStart belongs to a finished state, so a 0 shape there is mid-state.
+    if (targetIndex !== 0 && targetShape === 0) {
       throw invalidData(`arc ${index} targets the middle of a state`);
     }
 
+    const targetSeparatorBelow = targetShape & SEPARATOR_BELOW_FLAG;
+
+    if (letter === SEPARATOR) {
+      if (targetSeparatorBelow !== 0) {
+        throw invalidData(`arc ${index} is a separator on a path that crosses another separator`);
+      }
+
+      separatorBelow = SEPARATOR_BELOW_FLAG;
+    }
+
+    separatorBelow |= targetSeparatorBelow;
+    height = Math.max(height, (targetShape & HEIGHT_MASK) + 1);
+    // At most 64 arcs of at most MAX_SEQUENCES + 1 each, so the sum stays exact.
+    sequenceCount += (target & 1) + sequenceCounts[targetIndex];
+
     if (label >= LAST_ARC_FLAG) {
+      if (height > MAX_SEQUENCE_LENGTH) {
+        throw invalidData(
+          `state at arc ${stateStart} is ${height} arcs deep, deeper than the longest sequence of ${MAX_SEQUENCE_LENGTH}`,
+        );
+      }
+
+      if (sequenceCount > MAX_SEQUENCES) {
+        throw invalidData(
+          `state at arc ${stateStart} spells ${sequenceCount} sequences, more than the ${MAX_SEQUENCES} of the largest word list`,
+        );
+      }
+
+      shapes[stateStart] = height | separatorBelow;
+      sequenceCounts[stateStart] = sequenceCount;
       stateStart = index + 1;
       previousLetter = -1;
+      height = 0;
+      sequenceCount = 0;
+      separatorBelow = 0;
     } else {
       previousLetter = letter;
     }

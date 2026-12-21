@@ -5,11 +5,12 @@
 ### Changed
 
 - **Breaking:** the Bun engine requirement is `>=1.5`.
+- **Breaking:** `Gaddag.validate` rejects more: a path that crosses the separator twice, a path longer than `MAX_WORD_LENGTH` + 1 arcs, and a state that spells more than `MAX_WORDS` × `MAX_WORD_LENGTH` sequences. Everything `Gaddag.fromArray` builds still passes. It takes about 2.5 times as long as before, plus 5 bytes of scratch memory per arc.
 
 ### Fixed
 
 - `Gaddag.validate` rejects a root ref that is not a 32-bit integer. The constructor could pass one such as `NaN`, `0.5`, or `2 ** 32`, which read as arc index 0 and passed `validate`, after which an empty dictionary answered `hasPrefix('')` with `true`.
-- The README, `SECURITY.md`, and the `Gaddag.deserialize` and `Gaddag.validate` docs no longer claim that `validate` bounds traversals. It rules out cycles, but bounds neither the depth of the automaton nor the number of words it spells: validated bytes can still overflow the stack of a recursive traversal, or spell exponentially many words. Give a traversal of foreign bytes a depth limit and a work budget.
+- `Gaddag.validate` bounds traversals, as the 3.0.0 docs claimed it did. It only ruled out cycles, so bytes it accepted could still overflow the stack of a recursive traversal, or spell exponentially many words in a few hundred bytes. A traversal of a validated automaton now recurses at most `MAX_WORD_LENGTH` + 1 frames deep and meets at most as many sequences as the largest word list.
 - Tests cover the builder's arc limit and the radix-sort stack growth, which went untested while Bun 1.4.0 over-reported line coverage. CI runs on Bun 1.5.0.
 
 ## [3.0.0] - 2026-10-02
