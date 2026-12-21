@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { encodeWords, generateItems, insertItems, scanWords, sortItems } from './buildGaddag.ts';
+import { Builder, encodeWords, generateItems, insertItems, scanWords, sortItems } from './buildGaddag.ts';
 import { LAST_ARC_FLAG, LETTER_MASK, MAX_WORD_LENGTH, MAX_WORDS } from './constants.ts';
 import { Gaddag } from './Gaddag.ts';
 
@@ -433,6 +433,21 @@ describe('insertItems', () => {
     const items = generateItems(wordOffsets);
 
     expect(() => insertItems(items, wordBytes, wordOffsets)).toThrow('sorted order');
+  });
+});
+
+describe('Builder', () => {
+  it('throws a RangeError instead of growing past its arc limit', () => {
+    // A three-letter chain freezes into three one-arc states after the sentinel at index 0: four arcs in all.
+    function buildChain(maxArcs: number): void {
+      const builder = new Builder(maxArcs);
+      builder.insert(Uint8Array.from([1, 2, 3]), 3);
+      builder.finish();
+    }
+
+    expect(() => buildChain(3)).toThrow(RangeError);
+    expect(() => buildChain(3)).toThrow('Gaddag supports up to 3 arcs');
+    expect(() => buildChain(4)).not.toThrow();
   });
 });
 

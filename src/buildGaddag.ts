@@ -158,6 +158,12 @@ const RADIX = MAX_LETTERS + 2;
 
 const INSERTION_SORT_THRESHOLD = 24;
 
+/**
+ * Ranges the sort stack holds before it first grows. Small, so that the tests
+ * exercise the growth: a dictionary-sized sort holds a few dozen ranges at once.
+ */
+const INITIAL_STACK_RANGES = 16;
+
 /** Orders the sequences with an in-place MSD radix sort. */
 export function sortItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets: Int32Array): void {
   /**
@@ -170,7 +176,7 @@ export function sortItems(items: Int32Array, wordBytes: Uint8Array, wordOffsets:
   const starts = new Int32Array(RADIX);
   const nexts = new Int32Array(RADIX);
   // Manual stack of (low, high, depth) ranges to avoid recursion.
-  let stack = new Int32Array(3 * 64);
+  let stack = new Int32Array(3 * INITIAL_STACK_RANGES);
   let stackTop = 0;
 
   function push(low: number, high: number, depth: number): void {
@@ -417,7 +423,8 @@ const FNV_OFFSET_BASIS = 0x811c9dc5;
 
 const FNV_PRIME = 16777619;
 
-class Builder {
+/** Exported for tests only — {@link insertItems} is the public way to build arcs. */
+export class Builder {
   // Frozen arcs (1-indexed; index 0 is a sentinel).
   private labels: Uint8Array;
   private targets: Int32Array;
@@ -441,7 +448,10 @@ class Builder {
   private previous: Uint8Array;
   private previousLength: number;
 
-  constructor() {
+  /** Arc limit — always {@link MAX_ARCS} outside tests, which cannot build 2^30 arcs. */
+  private readonly maxArcs: number;
+
+  constructor(maxArcs = MAX_ARCS) {
     this.labels = new Uint8Array(INITIAL_CAPACITY);
     this.targets = new Int32Array(INITIAL_CAPACITY);
     this.arcTop = 1;
@@ -454,6 +464,7 @@ class Builder {
     this.pathFinal = new Uint8Array(PATH_DEPTH_COUNT);
     this.previous = new Uint8Array(0);
     this.previousLength = 0;
+    this.maxArcs = maxArcs;
   }
 
   /** Inserts a sequence, keeping a reference to it until the next call — the caller must not modify it in between. */
@@ -589,8 +600,8 @@ class Builder {
   }
 
   private appendArcs(base: number, count: number): number {
-    if (this.arcTop + count > MAX_ARCS) {
-      throw new RangeError(`Gaddag supports up to ${MAX_ARCS} arcs`);
+    if (this.arcTop + count > this.maxArcs) {
+      throw new RangeError(`Gaddag supports up to ${this.maxArcs} arcs`);
     }
 
     if (this.arcTop + count > this.labels.length) {
