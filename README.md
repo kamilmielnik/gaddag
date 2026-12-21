@@ -179,9 +179,9 @@ import { readFile } from 'node:fs/promises';
 import { Gaddag } from '@kamilmielnik/gaddag';
 
 const file = await readFile('dictionary.txt', 'utf-8');
-// NFC composes a letter and its combining accent into one character, which \p{L} matches.
+// NFC spells a letter and its accent the same way throughout. \p{M} keeps the marks it cannot compose, as in Hindi.
 const lines = file.normalize('NFC').split('\n').map((line) => line.trim());
-const gaddag = Gaddag.fromArray(lines.filter((line) => /^\p{L}+$/u.test(line)));
+const gaddag = Gaddag.fromArray(lines.filter((line) => /^[\p{L}\p{M}]+$/u.test(line)));
 
 gaddag.has('solver');     // is "solver" in the dictionary?
 gaddag.hasPrefix('scra'); // does any word start with "scra"?
