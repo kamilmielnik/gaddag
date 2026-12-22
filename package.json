@@ -1,6 +1,6 @@
 {
   "name": "@kamilmielnik/gaddag",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "description": "GADDAG data structure implementation in TypeScript. Highly performant. No dependencies. Built for a Scrabble Solver.",
   "keywords": [
     "gaddag",
