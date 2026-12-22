@@ -36,7 +36,7 @@ const MAX_TARGET_BYTES = 5;
 const INITIAL_LIST_CAPACITY = 1024;
 
 /** Writes the format documented on {@link COMPACT_MAGIC}. */
-export function writeCompact(gaddag: Gaddag): Uint8Array {
+export function writeCompact(gaddag: Gaddag): Uint8Array<ArrayBuffer> {
   return new CompactWriter(gaddag).write();
 }
 
@@ -76,7 +76,7 @@ class CompactWriter {
     this.stateNumbers = new Int32Array(gaddag.arcLabels.length);
   }
 
-  public write(): Uint8Array {
+  public write(): Uint8Array<ArrayBuffer> {
     this.writeRoot();
     const labels = this.labels.toBytes();
     const targets = this.targets.toBytes();

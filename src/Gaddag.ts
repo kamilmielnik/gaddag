@@ -194,7 +194,7 @@ export class Gaddag {
    * Throws a `RangeError` on Bun past about 859 million arcs, whose bytes would
    * exceed the 4 GiB it can allocate.
    */
-  public serialize(): Uint8Array {
+  public serialize(): Uint8Array<ArrayBuffer> {
     const letterCount = this.charCodes.length;
     const arcCount = this.arcTargets.length;
     const layout = layoutOf(letterCount, arcCount);
@@ -225,7 +225,7 @@ export class Gaddag {
    * without one would be left out. It also accepts more words than
    * {@link MAX_WORDS}, which {@link Gaddag.deserializeCompact} rejects.
    */
-  public serializeCompact(): Uint8Array {
+  public serializeCompact(): Uint8Array<ArrayBuffer> {
     return writeCompact(this);
   }
 

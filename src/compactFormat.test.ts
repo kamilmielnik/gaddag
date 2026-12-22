@@ -40,7 +40,7 @@ interface CompactParts {
 }
 
 /** Bytes put together by hand, to spell what serializeCompact never would. */
-function compact(parts: CompactParts): Uint8Array {
+function compact(parts: CompactParts): Uint8Array<ArrayBuffer> {
   const { charCodes = [97, 98, 99], labels, magic = COMPACT_MAGIC, targets } = parts;
   const { arcCount = labels.length, letterCount = charCodes.length } = parts;
   const bytes = new Uint8Array(COMPACT_HEADER_BYTES + 2 * charCodes.length + labels.length + targets.length);
@@ -123,7 +123,7 @@ function collectWords(gaddag: Gaddag): string[] {
 describe('Gaddag.serializeCompact', () => {
   it('writes the documented format', () => {
     // The root leads to 'a' (a word, new state 1: 'b') and 'b' (no word, the same state).
-    const bytes = Gaddag.fromArray(['bb', 'ab', 'a']).serializeCompact();
+    const bytes: Uint8Array<ArrayBuffer> = Gaddag.fromArray(['bb', 'ab', 'a']).serializeCompact();
 
     expect(bytes).toEqual(
       compact({

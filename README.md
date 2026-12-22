@@ -56,7 +56,7 @@ npm install @kamilmielnik/gaddag
 yarn add @kamilmielnik/gaddag
 ```
 
-The type declarations need TypeScript 5.0 or later.
+The type declarations need TypeScript 5.7 or later.
 
 ## [API](https://github.com/kamilmielnik/gaddag/blob/master/docs/README.md)
 

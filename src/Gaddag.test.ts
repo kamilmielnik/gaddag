@@ -567,7 +567,8 @@ describe('Gaddag', () => {
 
     it('serializes into freshly allocated, 4-byte aligned bytes', () => {
       const gaddag = Gaddag.fromArray(WORDS);
-      const bytes = gaddag.serialize();
+      // The type matters too: fetch, Blob, and crypto.subtle take no bytes that might be in a SharedArrayBuffer.
+      const bytes: Uint8Array<ArrayBuffer> = gaddag.serialize();
 
       expect(bytes.byteOffset % 4).toBe(0);
       expect(bytes.buffer).not.toBe(gaddag.arcTargets.buffer);

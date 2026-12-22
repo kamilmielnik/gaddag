@@ -171,7 +171,7 @@ automaton built from a word list, when the dictionary is non-empty.
 
 ### serialize()
 
-> **serialize**(): `Uint8Array`
+> **serialize**(): `Uint8Array`\<`ArrayBuffer`\>
 
 Serializes the automaton into the compact binary format read by
 [Gaddag.deserialize](#deserialize). The returned bytes are freshly allocated
@@ -186,13 +186,13 @@ exceed the 4 GiB it can allocate.
 
 #### Returns
 
-`Uint8Array`
+`Uint8Array`\<`ArrayBuffer`\>
 
 ***
 
 ### serializeCompact()
 
-> **serializeCompact**(): `Uint8Array`
+> **serializeCompact**(): `Uint8Array`\<`ArrayBuffer`\>
 
 Serializes the dictionary into the smallest format there is here, for sending
 it over a network. Compressing it is up to the caller: gzipped, real
@@ -210,7 +210,7 @@ without one would be left out. It also accepts more words than
 
 #### Returns
 
-`Uint8Array`
+`Uint8Array`\<`ArrayBuffer`\>
 
 ***
 
