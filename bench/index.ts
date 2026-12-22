@@ -331,11 +331,14 @@ async function runSlow(dictionary: Dictionary): Promise<Map<string, number>> {
   return new Map([...collectResults(buildBench), ...collectResults(passesBench)]);
 }
 
-/** A view of the same bytes at byte offset 1, which forces `Gaddag.deserialize` to copy them. */
-function shiftByOneByte(bytes: Uint8Array): Uint8Array {
+/**
+ * A view of the same bytes at byte offset 1, which forces `Gaddag.deserialize` to copy them.
+ * A `Buffer`, because that is what reading a file gives, and some ways to copy one are far slower than for a `Uint8Array`.
+ */
+function shiftByOneByte(bytes: Uint8Array): Buffer {
   const shifted = new Uint8Array(bytes.length + 1);
   shifted.set(bytes, 1);
-  return new Uint8Array(shifted.buffer, 1, bytes.length);
+  return Buffer.from(shifted.buffer, 1, bytes.length);
 }
 
 /** Operations per second of each task, given how many operations one run of it makes. */

@@ -21,6 +21,7 @@
 - `Gaddag.deserialize` docs: `validate` is no longer said to rule out incorrect answers. It bounds traversals, but cannot check that the splits of a word agree.
 - README: the dictionary-loading example normalizes the file to NFC. Its letter filter silently dropped words spelled with combining accents. The filter also accepts combining marks, because not every letter has a composed form, and it dropped many words in scripts such as Devanagari and Thai.
 - `Gaddag.getArc`, and so `has` and `hasPrefix`, scan at most the 64 arcs a state can have. On bytes `validate` would reject, a state without a last arc made every step scan the rest of the array.
+- `Gaddag.deserialize` copies an unaligned `Buffer` as fast as an unaligned `Uint8Array`. On Bun it took over 100 times longer: about 50 milliseconds for a 4 MB dictionary.
 - The `Gaddag` constructor, and so `Gaddag.deserialize`, reads at most the 64 arcs a root can have. On bytes `validate` would reject, a root without a last arc made it read the rest of the array.
 - Docs: a traversal of a validated automaton is said to go at most `MAX_WORD_LENGTH` + 1 arcs deep, not to recurse as many frames deep. One that also recurses into states without arcs takes a frame more.
 - README: the list of what `Gaddag.deserialize` rejects names a root ref that marks a word end.

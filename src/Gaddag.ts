@@ -376,9 +376,12 @@ export class Gaddag {
   }
 }
 
-/** Int32Array views need a 4-byte aligned offset; a view that lacks one is copied into a fresh buffer. */
+/**
+ * Int32Array views need a 4-byte aligned offset; a view that lacks one is copied into a fresh buffer.
+ * Not by `Uint8Array.from`, which on Bun takes hundreds of times longer to copy a Node.js `Buffer`.
+ */
 function alignTo4Bytes(bytes: Uint8Array): Uint8Array {
-  return bytes.byteOffset % 4 === 0 ? bytes : Uint8Array.from(bytes);
+  return bytes.byteOffset % 4 === 0 ? bytes : new Uint8Array(bytes);
 }
 
 /** Byte offsets of the serialized sections — the layout documented on {@link MAGIC}. */
