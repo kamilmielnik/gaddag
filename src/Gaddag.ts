@@ -131,11 +131,18 @@ export class Gaddag {
    * Checks the bytes in full: throws an `Error` naming the failed check when they
    * are malformed, and otherwise returns a Gaddag that passes
    * {@link Gaddag.validate}. A few hundred bytes can spell billions of words, so
-   * it also throws when there are more than `maxWords` of them, before it
-   * allocates memory for any. Lower the limit on bytes you did not write.
+   * it also throws when there are more than `maxWords` of them, or when they have
+   * more than `maxLetters` letters in total, before it allocates memory for any.
+   * Lower both limits on bytes you did not write. The time and memory it takes
+   * grow with the letters, so `maxWords` alone still lets through words several
+   * times longer than real ones.
    */
-  public static deserializeCompact(bytes: Uint8Array, maxWords: number = MAX_WORDS): Gaddag {
-    const { charCodes, encoded } = readCompact(bytes, Math.min(maxWords, MAX_WORDS));
+  public static deserializeCompact(
+    bytes: Uint8Array,
+    maxWords: number = MAX_WORDS,
+    maxLetters: number = Infinity,
+  ): Gaddag {
+    const { charCodes, encoded } = readCompact(bytes, Math.min(maxWords, MAX_WORDS), maxLetters);
     return new Gaddag(buildArcs(encoded), charCodes);
   }
 

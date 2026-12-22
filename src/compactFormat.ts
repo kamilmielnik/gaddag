@@ -41,11 +41,15 @@ export function writeCompact(gaddag: Gaddag): Uint8Array {
 /**
  * Reads the format documented on {@link COMPACT_MAGIC}. The words come out
  * sorted and without repeats. Throws an `Error` naming the failed check on
- * malformed bytes, and on ones that spell more than `maxWords` words — before
- * it allocates the memory to spell them.
+ * malformed bytes, and on ones that spell more than `maxWords` words or
+ * `maxLetters` letters in total — before it allocates the memory to spell them.
  */
-export function readCompact(bytes: Uint8Array, maxWords: number): { charCodes: Int32Array; encoded: EncodedWords } {
-  return new CompactReader(bytes, maxWords).read();
+export function readCompact(
+  bytes: Uint8Array,
+  maxWords: number,
+  maxLetters: number,
+): { charCodes: Int32Array; encoded: EncodedWords } {
+  return new CompactReader(bytes, maxWords, maxLetters).read();
 }
 
 /**
@@ -153,6 +157,7 @@ class CompactWriter {
 class CompactReader {
   private readonly bytes: Uint8Array;
   private readonly maxWords: number;
+  private readonly maxLetters: number;
   private readonly charCodes: Int32Array;
 
   private readonly labels: Uint8Array;
@@ -175,7 +180,7 @@ class CompactReader {
   private readonly letterCounts: Float64Array;
   private statesCount = 0;
 
-  constructor(bytes: Uint8Array, maxWords: number) {
+  constructor(bytes: Uint8Array, maxWords: number, maxLetters: number) {
     if (bytes.length < COMPACT_HEADER_BYTES) {
       throw invalidData(`truncated header, ${bytes.length} bytes`);
     }
@@ -203,6 +208,7 @@ class CompactReader {
 
     this.bytes = bytes;
     this.maxWords = maxWords;
+    this.maxLetters = maxLetters;
     this.charCodes = Int32Array.from({ length: letterCount }, (_, index) =>
       view.getUint16(COMPACT_HEADER_BYTES + 2 * index, true),
     );
@@ -310,6 +316,10 @@ class CompactReader {
     // Negated, so that a limit of NaN lets nothing through instead of everything.
     if (!(wordCount <= this.maxWords)) {
       throw invalidData(`more than ${this.maxWords} words`);
+    }
+
+    if (!(letterCount <= this.maxLetters)) {
+      throw invalidData(`more than ${this.maxLetters} letters in all the words`);
     }
 
     ++this.statesCount;

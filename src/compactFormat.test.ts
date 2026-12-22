@@ -153,6 +153,22 @@ describe('Gaddag.deserializeCompact', () => {
     expect(() => Gaddag.deserializeCompact(compactDoubling(60), Infinity)).toThrow(`more than ${MAX_WORDS} words`);
   });
 
+  it('rejects more letters than the limit, before spelling any', () => {
+    const bytes = Gaddag.fromArray(WORDS).serializeCompact();
+    const lettersCount = WORDS.join('').length;
+
+    expect(Gaddag.deserializeCompact(bytes, WORDS.length, lettersCount).has('able')).toBe(true);
+    expect(() => Gaddag.deserializeCompact(bytes, WORDS.length, lettersCount - 1)).toThrow(
+      `more than ${lettersCount - 1} letters in all the words`,
+    );
+    expect(() => Gaddag.deserializeCompact(bytes, WORDS.length, NaN)).toThrow('more than NaN letters');
+
+    // 2^21 - 2 words fit under their limit, but they have 39,845,890 letters.
+    expect(() => Gaddag.deserializeCompact(compactDoubling(20), MAX_WORDS, 39_845_889)).toThrow(
+      'more than 39845889 letters',
+    );
+  });
+
   it('accepts states that a minimal automaton would share', () => {
     // 'a' and 'b' each lead to a state of their own, though both take just 'c'.
     const c = 3 | WORD_END | LAST;

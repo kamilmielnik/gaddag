@@ -272,7 +272,7 @@ not check that lookups agree with each other.
 
 ### deserializeCompact()
 
-> `static` **deserializeCompact**(`bytes`, `maxWords?`): `Gaddag`
+> `static` **deserializeCompact**(`bytes`, `maxWords?`, `maxLetters?`): `Gaddag`
 
 Creates a Gaddag from the output of [Gaddag.serializeCompact](#serializecompact),
 by building it from the words again. This takes about as long as
@@ -282,8 +282,11 @@ result, or its [Gaddag.serialize](#serialize) output, rather than call this ofte
 Checks the bytes in full: throws an `Error` naming the failed check when they
 are malformed, and otherwise returns a Gaddag that passes
 [Gaddag.validate](#validate). A few hundred bytes can spell billions of words, so
-it also throws when there are more than `maxWords` of them, before it
-allocates memory for any. Lower the limit on bytes you did not write.
+it also throws when there are more than `maxWords` of them, or when they have
+more than `maxLetters` letters in total, before it allocates memory for any.
+Lower both limits on bytes you did not write. The time and memory it takes
+grow with the letters, so `maxWords` alone still lets through words several
+times longer than real ones.
 
 #### Parameters
 
@@ -294,6 +297,10 @@ allocates memory for any. Lower the limit on bytes you did not write.
 ##### maxWords?
 
 `number` = `MAX_WORDS`
+
+##### maxLetters?
+
+`number` = `Infinity`
 
 #### Returns
 

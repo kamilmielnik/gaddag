@@ -174,7 +174,7 @@ These checks read at most two arc labels, and the constructor then reads the roo
 
 On a validated automaton, `getArc` finds every arc a state has, and a traversal terminates and goes at most `MAX_WORD_LENGTH` + 1 arcs deep. A traversal that visits every path can still meet as many sequences as the largest dictionary, and a few hundred bytes are enough to spell that many, so give one a work budget on bytes you did not write, like the `limit` in [Find all words with a given prefix](#find-all-words-with-a-given-prefix). `validate` does not check that the splits of a word agree with each other: bytes can spell `ba` without `a◇b`, and then `has('ab')` is `true` while `hasPrefix('a')` is `false`. Whether it holds the words you expect is still up to whoever wrote the bytes. Call `validate` once on data you did not serialize yourself, or build from text with `Gaddag.fromArray` instead.
 
-`Gaddag.deserializeCompact` needs none of this: it checks its input in full, and whatever it returns passes `validate`. A few hundred bytes can spell billions of words there too, so pass it a limit on bytes you did not write, like in [Send a GADDAG over a network](#send-a-gaddag-over-a-network).
+`Gaddag.deserializeCompact` needs none of this: it checks its input in full, and whatever it returns passes `validate`. A few hundred bytes can spell billions of words there too, so pass it limits on words and letters for bytes you did not write, like in [Send a GADDAG over a network](#send-a-gaddag-over-a-network).
 
 ## Examples
 
@@ -238,8 +238,11 @@ import { Gaddag } from '@kamilmielnik/gaddag';
 
 const response = await fetch('/dictionary');
 const bytes = new Uint8Array(await response.arrayBuffer());
-const gaddag = Gaddag.deserializeCompact(bytes, 5_000_000); // throws on malformed bytes and on more words than that
+// Throws on malformed bytes, on more than 500,000 words, and on more than 5,000,000 letters in all of them.
+const gaddag = Gaddag.deserializeCompact(bytes, 500_000, 5_000_000);
 ```
+
+These limits leave room for either English dictionary below. Set them just above what your dictionary needs. The one on letters matters most: building time and memory grow with the letters, and under a limit on words alone, crafted bytes can spell words of 63 letters each.
 
 | Size | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |

@@ -4,7 +4,7 @@
 
 ### Added
 
-- `gaddag.serializeCompact` and `Gaddag.deserializeCompact`, a format for sending a dictionary over a network. Gzipped, it takes 0.21 MB instead of 2.54 MB for TWL06, and 0.69 MB instead of 13.69 MB for SJP.PL. `deserializeCompact` builds the automaton again, in about the time `fromArray` takes. It checks the bytes in full and takes a limit on the number of words. The format is documented on the new `COMPACT_MAGIC`.
+- `gaddag.serializeCompact` and `Gaddag.deserializeCompact`, a format for sending a dictionary over a network. Gzipped, it takes 0.21 MB instead of 2.54 MB for TWL06, and 0.69 MB instead of 13.69 MB for SJP.PL. `deserializeCompact` builds the automaton again, in about the time `fromArray` takes. It checks the bytes in full and takes limits on the number of words and on their letters in total. The format is documented on the new `COMPACT_MAGIC`.
 
 ### Changed
 
