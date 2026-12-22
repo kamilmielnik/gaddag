@@ -148,7 +148,7 @@ describe('Gaddag.deserializeCompact', () => {
     expect(() => Gaddag.deserializeCompact(bytes, WORDS.length - 1)).toThrow(`more than ${WORDS.length - 1} words`);
     expect(() => Gaddag.deserializeCompact(bytes, NaN)).toThrow('more than NaN words');
 
-    // 2^61 words in 246 bytes, and no limit to raise past what fromArray accepts.
+    // 2^61 words in 258 bytes, and no limit to raise past what fromArray accepts.
     expect(() => Gaddag.deserializeCompact(compactDoubling(60))).toThrow(`more than ${MAX_WORDS} words`);
     expect(() => Gaddag.deserializeCompact(compactDoubling(60), Infinity)).toThrow(`more than ${MAX_WORDS} words`);
   });
