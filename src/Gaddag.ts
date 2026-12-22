@@ -212,7 +212,12 @@ export class Gaddag {
    * again, while {@link Gaddag.deserialize} is instant.
    *
    * The same words give the same bytes, on every platform. Expects an automaton
-   * from {@link Gaddag.fromArray}, or one that {@link Gaddag.validate} accepts.
+   * from {@link Gaddag.fromArray} or {@link Gaddag.deserializeCompact}, or one
+   * read back from its {@link Gaddag.serialize} output. Passing
+   * {@link Gaddag.validate} is not enough: it does not check that the splits of a
+   * word agree, and this reads only the splits after the first letter, so a word
+   * without one would be left out. It also accepts more words than
+   * {@link MAX_WORDS}, which {@link Gaddag.deserializeCompact} rejects.
    */
   public serializeCompact(): Uint8Array {
     return writeCompact(this);

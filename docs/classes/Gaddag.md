@@ -201,7 +201,12 @@ dictionaries take 5 to 13% of what gzipped [Gaddag.serialize](#serialize) output
 again, while [Gaddag.deserialize](#deserialize) is instant.
 
 The same words give the same bytes, on every platform. Expects an automaton
-from [Gaddag.fromArray](#fromarray), or one that [Gaddag.validate](#validate) accepts.
+from [Gaddag.fromArray](#fromarray) or [Gaddag.deserializeCompact](#deserializecompact), or one
+read back from its [Gaddag.serialize](#serialize) output. Passing
+[Gaddag.validate](#validate) is not enough: it does not check that the splits of a
+word agree, and this reads only the splits after the first letter, so a word
+without one would be left out. It also accepts more words than
+[MAX\_WORDS](../variables/MAX_WORDS.md), which [Gaddag.deserializeCompact](#deserializecompact) rejects.
 
 #### Returns
 
