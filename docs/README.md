@@ -26,7 +26,4 @@
 ## Functions
 
 - [encodeWords](functions/encodeWords.md)
-- [generateItems](functions/generateItems.md)
-- [insertItems](functions/insertItems.md)
 - [scanWords](functions/scanWords.md)
-- [sortItems](functions/sortItems.md)

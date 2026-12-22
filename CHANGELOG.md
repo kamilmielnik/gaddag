@@ -8,12 +8,13 @@
 
 ### Changed
 
-- **Breaking:** `sortItems` and `insertItems` throw a `RangeError` when `wordBytes` ends before the last word in `wordOffsets` does. `insertItems` blamed the sort order for it, or returned a wrong automaton.
-- **Breaking:** `sortItems` and `insertItems` throw a `RangeError` when an item points at a word or a split that `wordOffsets` does not have. `sortItems` lost and duplicated items over it, and `insertItems` returned a wrong automaton.
-- **Breaking:** `sortItems` and `insertItems` throw when `wordOffsets` could not have come from `encodeWords`, as `generateItems` does. A word longer than `MAX_WORD_LENGTH` made `insertItems` return a malformed automaton. The errors no longer name `generateItems`.
 - **Breaking:** `Gaddag.validate` rejects an unused sentinel at index 0 of the arc arrays that is not zero, so stray data there no longer passes. Everything `Gaddag.serialize` has written from `Gaddag.fromArray` still passes.
 - **Breaking:** `Gaddag.validate` rejects a path that spells more than `MAX_WORD_LENGTH` letters. It capped the arcs of a path at `MAX_WORD_LENGTH` + 1 with or without a separator among them, so a 64-letter word passed. Everything `Gaddag.fromArray` builds still passes.
 - `Gaddag.fromArray` is about 1.6 to 3.2 times faster on English, German, and Polish dictionaries. The larger ones gain the most. It inserts every distinct prefix of the words once, instead of every split of every word. The automaton and the binary format are unchanged, and data serialized by earlier versions still loads, but the states are stored in another order: `Gaddag.serialize` returns other bytes than before for the same words, so checksums and ETags of them change.
+
+### Removed
+
+- **Breaking:** `generateItems`, `sortItems`, and `insertItems`. `Gaddag.fromArray` no longer uses them, and builds the same automaton faster. `scanWords` and `encodeWords` are still exported.
 
 ### Fixed
 
@@ -23,14 +24,14 @@
 - The `Gaddag` constructor, and so `Gaddag.deserialize`, reads at most the 64 arcs a root can have. On bytes `validate` would reject, a root without a last arc made it read the rest of the array.
 - Docs: a traversal of a validated automaton is said to go at most `MAX_WORD_LENGTH` + 1 arcs deep, not to recurse as many frames deep. One that also recurses into states without arcs takes a frame more.
 - README: the list of what `Gaddag.deserialize` rejects names a root ref that marks a word end.
-- Docs: `Gaddag.fromArray` and `insertItems` are said to throw a `RangeError` past 2^30 arcs, and the README lists the limit.
-- Docs: `Gaddag.fromArray` is said to throw a `RangeError` past 2^30 distinct prefixes on Bun, and `generateItems` past 2^30 letters, because Bun allocates no larger `Int32Array`. The README lists the limits.
-- Docs: `Gaddag.fromArray` and `insertItems` are said to throw a `RangeError` past about 750 million distinct states on Bun, and the README lists the limit.
+- Docs: `Gaddag.fromArray` is said to throw a `RangeError` past 2^30 arcs, and the README lists the limit.
+- Docs: `Gaddag.fromArray` is said to throw a `RangeError` past 2^30 distinct prefixes on Bun, because Bun allocates no larger `Int32Array`, and the README lists the limit.
+- Docs: `Gaddag.fromArray` is said to throw a `RangeError` past about 750 million distinct states on Bun, and the README lists the limit.
 - Docs: `Gaddag.serialize` is said to throw a `RangeError` past about 859 million arcs on Bun, and the README lists the limit.
 
 ### Security
 
-- `Gaddag.fromArray` and `insertItems` could be slowed down by a crafted word list: states were hashed with a fixed function, so words could be chosen to make them all collide, and 1.4 MB of them took half a minute to build. Each build now hashes under random keys of its own. The automaton built is unchanged.
+- `Gaddag.fromArray` could be slowed down by a crafted word list: states were hashed with a fixed function, so words could be chosen to make them all collide, and 1.4 MB of them took half a minute to build. Each build now hashes under random keys of its own. The automaton built is unchanged.
 
 ## [4.0.0] - 2026-12-21
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, spyOn } from 'bun:test';
 
-import { Builder, encodeWords, generateItems, insertItems, scanWords, sortItems } from './buildGaddag.ts';
+import { Builder, encodeWords, scanWords } from './buildGaddag.ts';
 import { LAST_ARC_FLAG, LETTER_MASK, MAX_LETTERS, MAX_WORD_LENGTH, MAX_WORDS, SEPARATOR } from './constants.ts';
 import { Gaddag } from './Gaddag.ts';
 import { type GaddagArcs } from './types.ts';
@@ -47,8 +47,7 @@ describe('Gaddag.fromArray', () => {
   });
 
   it('collapses many copies of one word into the automaton of a single copy', () => {
-    // More copies than the radix sort hands to insertion sort, so a whole bucket
-    // of identical sequences reaches the bucketing pass.
+    // More copies than the sort hands to insertion sort, so they reach its radix passes.
     const copies = [...Array.from({ length: 100 }, () => 'abc'), 'abd', ...Array.from({ length: 50 }, () => 'x')];
     const fromCopies = Gaddag.fromArray(copies);
     const fromSingles = Gaddag.fromArray(['abc', 'abd', 'x']);
@@ -156,20 +155,13 @@ describe('Gaddag.fromArray', () => {
     expect(() => Gaddag.fromArray(['ab', null as never])).toThrow('Gaddag supports string words only');
   });
 
-  it('packs the highest word index and split position without overflow', () => {
-    // wordIndex << 6 | split must stay inside Int32: (MAX_WORDS - 1) << 6 | 63 === 2^31 - 1.
-    expect(((MAX_WORDS - 1) << 6) | MAX_WORD_LENGTH).toBe(2 ** 31 - 1);
-  });
-
   it('builds a minimal automaton: no two states are identical and every state is reachable', () => {
     const randomWord = createRandomWordGenerator(3, 'abcdef', 7);
     const words = ['talking', 'walking', 'talked', 'walked', ...Array.from({ length: 300 }, randomWord)];
     const gaddag = Gaddag.fromArray(words);
-    const states = collectStates(gaddag);
 
-    expect(states.size).toBeGreaterThan(100);
-    expect(new Set(states.values()).size).toBe(states.size);
-    expect(collectReachableStates(gaddag).size).toBe(states.size);
+    expect(collectStates(gaddag).size).toBeGreaterThan(100);
+    expectMinimal(gaddag);
   });
 
   it('builds identical automatons regardless of input order', () => {
@@ -226,11 +218,12 @@ describe('Gaddag.fromArray', () => {
 
         expect(collectSequences(gaddag)).toEqual(spellSequences(gaddag, words));
         expect(() => gaddag.validate()).not.toThrow();
+        expectMinimal(gaddag);
       }
     }
   });
 
-  it('builds the automaton that inserting every GADDAG sequence builds', () => {
+  it('builds the same minimal automaton from words in any order, repeated or not', () => {
     const alphabets = ['a', 'ab', 'abcdefg', 'aąbcćeęłńóśźż', MAX_ALPHABET, '💚💙a'];
 
     for (const [alphabetIndex, letters] of alphabets.entries()) {
@@ -243,13 +236,14 @@ describe('Gaddag.fromArray', () => {
         const gaddag = Gaddag.fromArray(unsorted);
 
         expect(() => gaddag.validate()).not.toThrow();
-        expectSameAutomaton(gaddag, buildFromItems(unsorted));
+        expect(collectSequences(gaddag)).toEqual(spellSequences(gaddag, words));
+        expectMinimal(gaddag);
         expectSameArcs(Gaddag.fromArray([...new Set(words)].sort()), gaddag);
       }
     }
   }, 60_000);
 
-  it('builds the same automaton from long words that share their beginnings or their ends', () => {
+  it('builds a minimal automaton from long words that share their beginnings or their ends', () => {
     const randomWord = createRandomWordGenerator(11, 'abc', 6);
     const shared = 'abcab'.repeat(11);
     const ends = Array.from({ length: 300 }, randomWord);
@@ -258,7 +252,8 @@ describe('Gaddag.fromArray', () => {
       const gaddag = Gaddag.fromArray(words);
 
       expect(() => gaddag.validate()).not.toThrow();
-      expectSameAutomaton(gaddag, buildFromItems(words));
+      expect(collectSequences(gaddag)).toEqual(spellSequences(gaddag, words));
+      expectMinimal(gaddag);
     }
   });
 
@@ -297,8 +292,7 @@ describe('Gaddag.fromArray', () => {
 
   it('scales to word lists that overflow the initial storage', () => {
     /**
-     * Enough random words to grow the arc storage, rehash the state registry,
-     * and grow the radix-sort stack.
+     * Enough random words to grow the arc storage and rehash the state registry.
      */
     const randomWord = createRandomWordGenerator(7, 'abcdefghij', 10);
     const words = new Set<string>();
@@ -324,68 +318,18 @@ describe('Gaddag.fromArray', () => {
   });
 });
 
-/** Builds from the GADDAG sequences one by one — the public pipeline, and what fromArray itself used to do. */
-function buildFromItems(words: string[]): Gaddag {
-  const scan = scanWords(words);
-  const { wordBytes, wordOffsets } = encodeWords(words, scan);
-  const items = generateItems(wordOffsets);
-  sortItems(items, wordBytes, wordOffsets);
-  return new Gaddag(insertItems(items, wordBytes, wordOffsets), scan.charCodes);
+/** Together with accepting just the right sequences, this makes the automaton the only minimal one. */
+function expectMinimal(gaddag: Gaddag): void {
+  const states = collectStates(gaddag);
+
+  expect(new Set(states.values()).size).toBe(states.size);
+  expect(collectReachableStates(gaddag).size).toBe(states.size);
 }
 
 function expectSameArcs(actual: Gaddag, expected: Gaddag): void {
   expect(actual.arcLabels).toEqual(expected.arcLabels);
   expect(actual.arcTargets).toEqual(expected.arcTargets);
   expect(actual.rootRef).toBe(expected.rootRef);
-}
-
-/** Walks both automata in step and pairs their states up one to one, whatever order the states are stored in. */
-function expectSameAutomaton(actual: Gaddag, expected: Gaddag): void {
-  expect(actual.charCodes).toEqual(expected.charCodes);
-  expect(actual.arcsCount).toBe(expected.arcsCount);
-
-  const expectedByActual = new Map([[actual.rootRef, expected.rootRef]]);
-  const actualByExpected = new Map([[expected.rootRef, actual.rootRef]]);
-  const pending = [actual.rootRef];
-
-  while (pending.length > 0) {
-    const actualRef = pending.pop() as number;
-    const actualArcs = collectArcs(actual, actualRef);
-    const expectedArcs = collectArcs(expected, expectedByActual.get(actualRef) as number);
-
-    expect(actualArcs.map(({ letter }) => letter)).toEqual(expectedArcs.map(({ letter }) => letter));
-
-    for (const [index, { target }] of actualArcs.entries()) {
-      const expectedTarget = expectedArcs[index].target;
-
-      expect(target & 1).toBe(expectedTarget & 1);
-
-      if (!expectedByActual.has(target) && !actualByExpected.has(expectedTarget)) {
-        expectedByActual.set(target, expectedTarget);
-        actualByExpected.set(expectedTarget, target);
-        pending.push(target);
-      }
-
-      expect(expectedByActual.get(target)).toBe(expectedTarget);
-      expect(actualByExpected.get(expectedTarget)).toBe(target);
-    }
-  }
-}
-
-function collectArcs(gaddag: Gaddag, ref: number): { letter: number; target: number }[] {
-  const arcs: { letter: number; target: number }[] = [];
-  const firstArc = ref >>> 1;
-
-  for (let index = firstArc; firstArc !== 0; ++index) {
-    const label = gaddag.arcLabels[index];
-    arcs.push({ letter: label & LETTER_MASK, target: gaddag.arcTargets[index] });
-
-    if (label >= LAST_ARC_FLAG) {
-      break;
-    }
-  }
-
-  return arcs;
 }
 
 /** Maps each state's first arc index to a signature of its arcs, so identical states collide. */
@@ -541,226 +485,12 @@ describe('encodeWords', () => {
   });
 });
 
-describe('generateItems', () => {
-  it('packs one (word, split) item per letter', () => {
-    const items = generateItems(Int32Array.from([0, 2, 3]));
-
-    expect([...items]).toEqual([(0 << 6) | 1, (0 << 6) | 2, (1 << 6) | 1]);
-  });
-
-  it('accepts empty words and words of exactly MAX_WORD_LENGTH', () => {
-    expect(generateItems(Int32Array.from([0, 0, MAX_WORD_LENGTH])).length).toBe(MAX_WORD_LENGTH);
-    expect(generateItems(new Int32Array(0)).length).toBe(0);
-  });
-
-  it('rejects word offsets encodeWords cannot produce instead of aliasing items', () => {
-    // A split of 64 would carry into the word index: (0 << 6) | 64 === (1 << 6) | 0.
-    expect(() => generateItems(Int32Array.from([0, MAX_WORD_LENGTH + 1]))).toThrow(RangeError);
-    expect(() => generateItems(Int32Array.from([0, MAX_WORD_LENGTH + 1]))).toThrow(
-      `word 0 of length ${MAX_WORD_LENGTH + 1}, outside 0..${MAX_WORD_LENGTH}`,
-    );
-    expect(() => generateItems(Int32Array.from([0, 2, 1]))).toThrow('word 1 of length -1');
-    expect(() => generateItems(Int32Array.from([1, 3]))).toThrow('do not start at 0');
-  });
-
-  it('rejects more than MAX_WORDS words, whose indices would overflow the packed item', () => {
-    expect(() => generateItems(new Int32Array(MAX_WORDS + 2))).toThrow(
-      `Gaddag supports up to ${MAX_WORDS} words, got ${MAX_WORDS + 1}`,
-    );
-  });
-});
-
-describe('sortItems', () => {
-  it('orders items by their GADDAG sequence', () => {
-    const randomWord = createRandomWordGenerator(99, 'abc', 5);
-    const words = [...new Set(Array.from({ length: 200 }, randomWord))];
-    const { wordBytes, wordOffsets } = encodeWords(words, scanWords(words));
-    const items = generateItems(wordOffsets);
-
-    function sequenceOf(item: number): number[] {
-      const wordIndex = item >>> 6;
-      const split = item & 63;
-      const offset = wordOffsets[wordIndex];
-      const length = wordOffsets[wordIndex + 1] - offset;
-      const sequence: number[] = [];
-
-      for (let position = split - 1; position >= 0; --position) {
-        sequence.push(wordBytes[offset + position]);
-      }
-
-      if (split < length) {
-        sequence.push(0);
-
-        for (let position = split; position < length; ++position) {
-          sequence.push(wordBytes[offset + position]);
-        }
-      }
-
-      return sequence;
-    }
-
-    function compareSequences(left: number[], right: number[]): number {
-      for (let position = 0; position < Math.min(left.length, right.length); ++position) {
-        if (left[position] !== right[position]) {
-          return left[position] - right[position];
-        }
-      }
-
-      return left.length - right.length;
-    }
-
-    sortItems(items, wordBytes, wordOffsets);
-
-    const sequences = [...items].map(sequenceOf);
-    const expected = [...sequences].sort(compareSequences);
-
-    expect(sequences).toEqual(expected);
-  });
-
-  it('rejects word bytes that end before the last word does', () => {
-    const wordOffsets = Int32Array.from([0, 2, 3]);
-    const items = generateItems(wordOffsets);
-
-    expect(() => sortItems(items, Uint8Array.from([1, 2]), wordOffsets)).toThrow(RangeError);
-    expect(() => sortItems(items, Uint8Array.from([1, 2]), wordOffsets)).toThrow('span 3 word bytes, got 2');
-    expect(() => sortItems(items, Uint8Array.from([1, 2, 3]), wordOffsets)).not.toThrow();
-  });
-
-  it('accepts an empty word list', () => {
-    expect(() => sortItems(new Int32Array(0), new Uint8Array(0), new Int32Array(0))).not.toThrow();
-    expect(() => sortItems(new Int32Array(0), new Uint8Array(0), new Int32Array(1))).not.toThrow();
-  });
-
-  it('rejects word offsets encodeWords cannot produce', () => {
-    const wordBytes = new Uint8Array(MAX_WORD_LENGTH + 1).fill(1);
-    const items = Int32Array.from([1]);
-
-    expect(() => sortItems(items, wordBytes, Int32Array.from([0, MAX_WORD_LENGTH + 1]))).toThrow(
-      `word 0 of length ${MAX_WORD_LENGTH + 1}, outside 0..${MAX_WORD_LENGTH}`,
-    );
-    expect(() => sortItems(items, wordBytes, Int32Array.from([0, 2, 1]))).toThrow('word 1 of length -1');
-    expect(() => sortItems(items, wordBytes, Int32Array.from([1, 3]))).toThrow('do not start at 0');
-  });
-
-  it('rejects items made from other word offsets instead of losing some of them', () => {
-    const items = generateItems(Int32Array.from([0, 2, 3]));
-    const itemsBefore = [...items];
-
-    // Word 1 does not exist here.
-    expect(() => sortItems(items, Uint8Array.from([1, 2]), Int32Array.from([0, 2]))).toThrow(RangeError);
-    expect(() => sortItems(items, Uint8Array.from([1, 2]), Int32Array.from([0, 2]))).toThrow(
-      'item 2 points at word 1 of 1',
-    );
-    expect(() => sortItems(items, new Uint8Array(0), new Int32Array(0))).toThrow('item 0 points at word 0 of 0');
-    // Word 0 is one letter long here, so it has no split at 2.
-    expect(() => sortItems(items, Uint8Array.from([1, 2, 3]), Int32Array.from([0, 1, 3]))).toThrow(RangeError);
-    expect(() => sortItems(items, Uint8Array.from([1, 2, 3]), Int32Array.from([0, 1, 3]))).toThrow(
-      'item 1 splits word 0 of length 1 at 2',
-    );
-    expect([...items]).toEqual(itemsBefore);
-  });
-
-  it('rejects word bytes that are not letter indices instead of sorting forever', () => {
-    // More one-letter words than the insertion sort takes, so the range reaches the radix scatter.
-    const wordOffsets = Int32Array.from({ length: 31 }, (_, index) => index);
-    const items = generateItems(wordOffsets);
-
-    for (const letter of [SEPARATOR, MAX_LETTERS + 1, 255]) {
-      const wordBytes = new Uint8Array(30).fill(1);
-      wordBytes[5] = letter;
-
-      expect(() => sortItems(items, wordBytes, wordOffsets)).toThrow(RangeError);
-      expect(() => sortItems(items, wordBytes, wordOffsets)).toThrow(
-        `Gaddag word bytes hold letter indices 1..${MAX_LETTERS}, got ${letter} at 5`,
-      );
-    }
-  });
-});
-
-describe('insertItems', () => {
-  it('rejects word bytes that end before the last word does instead of building a wrong automaton', () => {
-    const wordOffsets = Int32Array.from([0, 1]);
-    const items = generateItems(wordOffsets);
-
-    expect(() => insertItems(items, new Uint8Array(0), wordOffsets)).toThrow(RangeError);
-    expect(() => insertItems(items, new Uint8Array(0), wordOffsets)).toThrow('span 1 word bytes, got 0');
-  });
-
-  it('rejects word offsets encodeWords cannot produce instead of building a wrong automaton', () => {
-    const wordBytes = new Uint8Array(MAX_WORD_LENGTH + 1).fill(1);
-    const items = Int32Array.from([1]);
-
-    // A 64-letter word spells a sequence of 65, longer than the builder's insertion path.
-    expect(() => insertItems(items, wordBytes, Int32Array.from([0, MAX_WORD_LENGTH + 1]))).toThrow(
-      `word 0 of length ${MAX_WORD_LENGTH + 1}, outside 0..${MAX_WORD_LENGTH}`,
-    );
-    expect(() => insertItems(items, wordBytes, Int32Array.from([0, 2, 1]))).toThrow('word 1 of length -1');
-    expect(() => insertItems(items, wordBytes, Int32Array.from([1, 3]))).toThrow('do not start at 0');
-  });
-
-  it('rejects items that address no split of a word instead of building a wrong automaton', () => {
-    const wordBytes = Uint8Array.from([1, 2]);
-    const wordOffsets = Int32Array.from([0, 1, 2]);
-
-    // Word 7 does not exist, splits start at 1, and a negative item reads as a huge word index.
-    for (const item of [(7 << 6) | 1, 0 << 6, (0 << 6) | 2, -1]) {
-      expect(() => insertItems(Int32Array.from([item]), wordBytes, wordOffsets)).toThrow(RangeError);
-      expect(() => insertItems(Int32Array.from([item]), wordBytes, wordOffsets)).toThrow('Gaddag item 0');
-    }
-  });
-
-  it('produces same-length arc arrays, an even root ref, and a terminated final arc', () => {
-    const words = ['car', 'card', 'care'];
-    const { wordBytes, wordOffsets } = encodeWords(words, scanWords(words));
-    const items = generateItems(wordOffsets);
-    sortItems(items, wordBytes, wordOffsets);
-    const { arcLabels, arcTargets, rootRef } = insertItems(items, wordBytes, wordOffsets);
-
-    expect(arcLabels.length).toBe(arcTargets.length);
-    expect(rootRef & 1).toBe(0);
-    expect(rootRef >>> 1).toBeGreaterThan(0);
-    expect(arcLabels[arcLabels.length - 1]).toBeGreaterThanOrEqual(LAST_ARC_FLAG);
-  });
-
-  it('rejects items arriving out of order', () => {
-    const words = ['b', 'a'];
-    const { wordBytes, wordOffsets } = encodeWords(words, scanWords(words));
-    const items = generateItems(wordOffsets);
-
-    expect(() => insertItems(items, wordBytes, wordOffsets)).toThrow('sorted order');
-  });
-
-  it('rejects a sequence arriving after its own extension', () => {
-    // Without sorting, rev('aa') arrives before its strict prefix rev('a').
-    const words = ['aa', 'a'];
-    const { wordBytes, wordOffsets } = encodeWords(words, scanWords(words));
-    const items = generateItems(wordOffsets);
-
-    expect(() => insertItems(items, wordBytes, wordOffsets)).toThrow('sorted order');
-  });
-
-  it('rejects word bytes that are not letter indices instead of writing them into arc labels', () => {
-    // 0 is the separator; 65 would read back as letter 1 with a reserved label bit set.
-    const wordOffsets = Int32Array.from([0, 1, 2]);
-    const items = generateItems(wordOffsets);
-
-    for (const letter of [SEPARATOR, MAX_LETTERS + 2]) {
-      const wordBytes = Uint8Array.from([1, letter]);
-
-      expect(() => insertItems(items, wordBytes, wordOffsets)).toThrow(RangeError);
-      expect(() => insertItems(items, wordBytes, wordOffsets)).toThrow(
-        `Gaddag word bytes hold letter indices 1..${MAX_LETTERS}, got ${letter} at 1`,
-      );
-    }
-  });
-});
-
 describe('Builder', () => {
   it('throws a RangeError instead of growing past its arc limit', () => {
     // A three-letter chain freezes into three one-arc states after the sentinel at index 0: four arcs in all.
     function buildChain(maxArcs: number): void {
       const builder = new Builder(maxArcs);
-      builder.insert(Uint8Array.from([1, 2, 3]), 3);
+      insertSequence(builder, [1, 2, 3]);
       builder.finish();
     }
 
@@ -769,23 +499,22 @@ describe('Builder', () => {
     expect(() => buildChain(4)).not.toThrow();
   });
 
-  it('builds the same arcs from whole sequences and arc by arc', () => {
-    const whole = new Builder();
-    whole.insert(Uint8Array.from([1, SEPARATOR, 2]), 3);
-    whole.insert(Uint8Array.from([1, 2]), 2);
+  it('keeps frozen states for later arcs after a restart', () => {
+    const builder = new Builder();
+    insertSequence(builder, [2]);
+    const suffixesRef = builder.finish().rootRef;
+    builder.restart();
+    builder.extend(0, 1);
+    builder.link(1, SEPARATOR, suffixesRef);
+    builder.link(1, 2, 1);
+    builder.freeze(1);
 
-    const stepwise = new Builder();
-    stepwise.extend(0, 2);
-    stepwise.accept(1);
-    const suffixRef = stepwise.freeze(1);
-    const suffixesRef = stepwise.finish().rootRef;
-    stepwise.restart();
-    stepwise.extend(0, 1);
-    stepwise.link(1, SEPARATOR, suffixesRef);
-    stepwise.link(1, 2, suffixRef);
-    stepwise.freeze(1);
-
-    expect(stepwise.finish()).toEqual(whole.finish());
+    // The state of the first root at 1, the one with the separator at 2 and 3, and the second root at 4.
+    expect(builder.finish()).toEqual({
+      arcLabels: Uint8Array.from([0, 2 | LAST_ARC_FLAG, SEPARATOR, 2 | LAST_ARC_FLAG, 1 | LAST_ARC_FLAG]),
+      arcTargets: Int32Array.from([0, 1, 1 << 1, 1, 2 << 1]),
+      rootRef: 4 << 1,
+    });
   });
 
   it('tells states apart also when all their hashes collide', () => {
@@ -806,8 +535,8 @@ describe('Builder', () => {
     // A fixed hash would let a crafted word list collide every state and make the build quadratic.
     function build(): { arcs: GaddagArcs; hashes: Int32Array } {
       const builder = new Builder();
-      builder.insert(Uint8Array.from([1, 2, 3]), 3);
-      builder.insert(Uint8Array.from([1, 3, 2]), 3);
+      insertSequence(builder, [1, 2, 3]);
+      insertSequence(builder, [2, 3, 2]);
       const arcs = builder.finish();
       return { arcs, hashes: builder['tableHashes'].filter((hash) => hash !== 0).sort() };
     }
@@ -821,19 +550,15 @@ describe('Builder', () => {
   });
 });
 
-describe('build pipeline', () => {
-  it('composes into a working Gaddag without fromArray', () => {
-    const words = ['scrabble', 'solver'];
-    const scan = scanWords(words);
-    const { wordBytes, wordOffsets } = encodeWords(words, scan);
-    const items = generateItems(wordOffsets);
-    sortItems(items, wordBytes, wordOffsets);
-    const arcs = insertItems(items, wordBytes, wordOffsets);
-    const gaddag = new Gaddag(arcs, scan.charCodes);
+/** Inserts a sequence that shares no beginning with the ones before it. */
+function insertSequence(builder: Builder, letters: number[]): void {
+  for (const [depth, letter] of letters.entries()) {
+    builder.extend(depth, letter);
+  }
 
-    expect(gaddag.has('scrabble')).toBe(true);
-    expect(gaddag.has('solver')).toBe(true);
-    expect(gaddag.has('scrab')).toBe(false);
-    expect(gaddag.hasPrefix('scrab')).toBe(true);
-  });
-});
+  builder.accept(letters.length);
+
+  for (let depth = letters.length; depth > 0; --depth) {
+    builder.freeze(depth);
+  }
+}

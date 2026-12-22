@@ -315,8 +315,7 @@ million distinct states are limits too.
 
 Builds the minimal automaton of the words themselves first, and then adds
 every distinct prefix reversed, with a separator arc to the state the prefix
-leads to. `insertItems` builds the same automaton from every GADDAG sequence,
-with its states in another order.
+leads to.
 
 #### Parameters
 

@@ -26,8 +26,7 @@ interface Prefixes {
  * enumerating the sequences one by one.
  *
  * Both parts go through one state registry, so states they have in common are
- * shared and the result is as minimal as the one `insertItems` builds. Only the
- * order of the states differs.
+ * shared and the result is minimal.
  */
 export function buildArcs(encoded: EncodedWords): GaddagArcs {
   const words = sortWords(encoded);

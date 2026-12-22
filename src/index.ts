@@ -1,4 +1,4 @@
-export { encodeWords, generateItems, insertItems, scanWords, sortItems } from './buildGaddag.ts';
+export { encodeWords, scanWords } from './buildGaddag.ts';
 export {
   COMPACT_MAGIC,
   HEADER_BYTES,

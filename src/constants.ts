@@ -4,21 +4,19 @@ export const SEPARATOR = 0;
 /** Letters are stored on 6 bits (1..63); 0 is the separator. */
 export const MAX_LETTERS = 63;
 
-/** A split position is stored on 6 bits (1..63); longer words are skipped — no board fits them anyway. */
+/** Longer words are skipped — no board fits them anyway. */
 export const MAX_WORD_LENGTH = 63;
 
 /**
- * Maximum number of words (2^25): a word index and a split position pack into
- * one 31-bit integer. `scanWords` — and so `Gaddag.fromArray` — throws a
- * `RangeError` when more words remain after skipping empty and overlong ones.
+ * Maximum number of words (2^25): even if all of them are {@link MAX_WORD_LENGTH}
+ * letters long, a position among their letters fits in an Int32. `scanWords` —
+ * and so `Gaddag.fromArray` — throws a `RangeError` when more words remain after
+ * skipping empty and overlong ones.
  */
 export const MAX_WORDS = 33_554_432;
 
 /** A state has at most one arc per letter, plus one for the separator. */
 export const MAX_ARCS_PER_STATE = MAX_LETTERS + 1;
-
-/** A GADDAG sequence is at most a maximum-length word behind its separator. */
-export const MAX_SEQUENCE_LENGTH = MAX_WORD_LENGTH + 1;
 
 /** A word contributes one GADDAG sequence per letter, so no word list spells more sequences than this. */
 export const MAX_SEQUENCES = MAX_WORDS * MAX_WORD_LENGTH;
