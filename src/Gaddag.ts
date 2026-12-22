@@ -1,18 +1,20 @@
 import { buildArcs } from './buildArcs.ts';
 import { encodeWords, mapCharCodesToLetters, scanWords } from './buildGaddag.ts';
+import { readCompact, writeCompact } from './compactFormat.ts';
 import {
   HEADER_BYTES,
   LAST_ARC_FLAG,
   LETTER_MASK,
   MAGIC,
   MAX_ARCS_PER_STATE,
-  MAX_CHAR_CODE,
   MAX_LETTERS,
   MAX_SEQUENCES,
   MAX_WORD_LENGTH,
+  MAX_WORDS,
   SEPARATOR,
 } from './constants.ts';
 import { type GaddagArcs } from './types.ts';
+import { assertAlphabet, invalidData } from './validation.ts';
 
 /**
  * A GADDAG (Gordon, 1994) stored as flat typed arrays for speed and compact serialization.
@@ -122,6 +124,23 @@ export class Gaddag {
   }
 
   /**
+   * Creates a {@link Gaddag} from the output of {@link Gaddag.serializeCompact},
+   * by building it from the words again. This takes about as long as
+   * {@link Gaddag.fromArray} — seconds for the largest dictionaries — so keep the
+   * result, or its {@link Gaddag.serialize} output, rather than call this often.
+   *
+   * Checks the bytes in full: throws an `Error` naming the failed check when they
+   * are malformed, and otherwise returns a Gaddag that passes
+   * {@link Gaddag.validate}. A few hundred bytes can spell billions of words, so
+   * it also throws when there are more than `maxWords` of them, before it
+   * allocates memory for any. Lower the limit on bytes you did not write.
+   */
+  public static deserializeCompact(bytes: Uint8Array, maxWords: number = MAX_WORDS): Gaddag {
+    const { charCodes, encoded } = readCompact(bytes, Math.min(maxWords, MAX_WORDS));
+    return new Gaddag(buildArcs(encoded), charCodes);
+  }
+
+  /**
    * Wraps pre-built arcs without any validation — prefer {@link Gaddag.fromArray}
    * and {@link Gaddag.deserialize}. Lookups on invalid arcs terminate but
    * return incorrect results.
@@ -177,6 +196,20 @@ export class Gaddag {
     new Int32Array(bytes.buffer, layout.arcTargetsOffset, arcCount).set(this.arcTargets);
     bytes.set(this.arcLabels, layout.arcLabelsOffset);
     return bytes;
+  }
+
+  /**
+   * Serializes the dictionary into the smallest format there is here, for sending
+   * it over a network. Compressing it is up to the caller: gzipped, real
+   * dictionaries take 5 to 13% of what gzipped {@link Gaddag.serialize} output does.
+   * {@link Gaddag.deserializeCompact} reads it, but has to build the automaton
+   * again, while {@link Gaddag.deserialize} is instant.
+   *
+   * The same words give the same bytes, on every platform. Expects an automaton
+   * from {@link Gaddag.fromArray}, or one that {@link Gaddag.validate} accepts.
+   */
+  public serializeCompact(): Uint8Array {
+    return writeCompact(this);
   }
 
   /**
@@ -329,10 +362,6 @@ export class Gaddag {
   }
 }
 
-function invalidData(reason: string): Error {
-  return new Error(`Invalid Gaddag data: ${reason}`);
-}
-
 /** Int32Array views need a 4-byte aligned offset; a view that lacks one is copied into a fresh buffer. */
 function alignTo4Bytes(bytes: Uint8Array): Uint8Array {
   return bytes.byteOffset % 4 === 0 ? bytes : Uint8Array.from(bytes);
@@ -367,28 +396,6 @@ function assertRootRef(rootRef: number, arcCount: number): void {
 
   if (rootRef >>> 1 >= arcCount) {
     throw invalidData(`root ref ${rootRef} points past the ${arcCount} arcs`);
-  }
-}
-
-/**
- * Char codes must be ascending UTF-16 code units — an unchecked huge value
- * would make the constructor allocate a code-unit table of that size.
- */
-function assertAlphabet(charCodes: Int32Array): void {
-  if (charCodes.length > MAX_LETTERS) {
-    throw invalidData(`letter count ${charCodes.length} outside 0..${MAX_LETTERS}`);
-  }
-
-  let previousCharCode = -1;
-
-  for (let index = 0; index < charCodes.length; ++index) {
-    const charCode = charCodes[index];
-
-    if (charCode <= previousCharCode || charCode > MAX_CHAR_CODE) {
-      throw invalidData(`char code ${charCode} at ${index} is not an ascending UTF-16 code unit`);
-    }
-
-    previousCharCode = charCode;
   }
 }
 

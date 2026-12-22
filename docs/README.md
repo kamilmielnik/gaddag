@@ -13,6 +13,7 @@
 
 ## Variables
 
+- [COMPACT\_MAGIC](variables/COMPACT_MAGIC.md)
 - [HEADER\_BYTES](variables/HEADER_BYTES.md)
 - [LAST\_ARC\_FLAG](variables/LAST_ARC_FLAG.md)
 - [LETTER\_MASK](variables/LETTER_MASK.md)

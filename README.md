@@ -39,6 +39,7 @@ A GADDAG is a minimized automaton that, for every word `w` and every split point
   - [Load a dictionary from a file](#load-a-dictionary-from-a-file)
   - [Serialize a GADDAG to a file](#serialize-a-gaddag-to-a-file)
   - [Load a serialized GADDAG from a file](#load-a-serialized-gaddag-from-a-file)
+  - [Send a GADDAG over a network](#send-a-gaddag-over-a-network)
   - [Find all words with a given prefix](#find-all-words-with-a-given-prefix)
 - [Performance](#performance)
 
@@ -66,6 +67,7 @@ Notes:
 - A [`Gaddag`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md) is immutable by convention, not enforcement. To change the dictionary, build a new one with [`Gaddag.fromArray`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#fromarray).
 - The backing typed arrays are exposed directly. Treat them as read-only: writing to them corrupts the automaton. Given a 4-byte-aligned input, [`Gaddag.deserialize`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#deserialize) returns a `Gaddag` that shares the input's buffer, so treat that buffer as read-only too.
 - `Gaddag.deserialize` runs only cheap format checks. Call [`validate`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#validate) on bytes you did not serialize yourself. See [Garbage in, garbage out](#garbage-in-garbage-out).
+- [`serializeCompact`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#serializecompact) writes far fewer bytes than `serialize`, but reading them back takes as long as building the `Gaddag` from words. See [Send a GADDAG over a network](#send-a-gaddag-over-a-network).
 - All exports are named. There is no default export.
 - A build pipeline (`scanWords`, `encodeWords`, `generateItems`, `sortItems`, `insertItems`) is exported with its types, for custom tooling. It lists every GADDAG sequence of the words, sorts them, and inserts them one by one. `Gaddag.fromArray` shares its first two steps and then takes a faster route to the same automaton, with the states in another order.
 
@@ -173,6 +175,8 @@ These checks read at most two arc labels, and the constructor then reads the roo
 
 On a validated automaton, `getArc` finds every arc a state has, and a traversal terminates and goes at most `MAX_WORD_LENGTH` + 1 arcs deep. A traversal that visits every path can still meet as many sequences as the largest dictionary, and a few hundred bytes are enough to spell that many, so give one a work budget on bytes you did not write, like the `limit` in [Find all words with a given prefix](#find-all-words-with-a-given-prefix). `validate` does not check that the splits of a word agree with each other: bytes can spell `ba` without `a◇b`, and then `has('ab')` is `true` while `hasPrefix('a')` is `false`. Whether it holds the words you expect is still up to whoever wrote the bytes. Call `validate` once on data you did not serialize yourself, or build from text with `Gaddag.fromArray` instead.
 
+`Gaddag.deserializeCompact` needs none of this: it checks its input in full, and whatever it returns passes `validate`. A few hundred bytes can spell billions of words there too, so pass it a limit on bytes you did not write, like in [Send a GADDAG over a network](#send-a-gaddag-over-a-network).
+
 ## Examples
 
 ### Load a dictionary from a file
@@ -215,6 +219,40 @@ gaddag.validate(); // throws unless the arcs form a well-formed automaton
 ```
 
 Skip `validate` only if you serialized the file yourself. See [Garbage in, garbage out](#garbage-in-garbage-out).
+
+### Send a GADDAG over a network
+
+[`serializeCompact`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#serializecompact) keeps only what is needed to build the GADDAG again. It does not compress its output, so do that on the server:
+
+```TypeScript
+import { gzipSync } from 'node:zlib';
+import { Gaddag } from '@kamilmielnik/gaddag';
+
+const gaddag = Gaddag.fromArray(['scrabble', 'solver']);
+const body = gzipSync(gaddag.serializeCompact()); // send it with "Content-Encoding: gzip"
+```
+
+The browser undoes the compression:
+
+```TypeScript
+import { Gaddag } from '@kamilmielnik/gaddag';
+
+const response = await fetch('/dictionary');
+const bytes = new Uint8Array(await response.arrayBuffer());
+const gaddag = Gaddag.deserializeCompact(bytes, 5_000_000); // throws on malformed bytes and on more words than that
+```
+
+| Size | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
+| --- | ---: | ---: | ---: |
+| `serialize` | 4.15 MB | 6.02 MB | 23.75 MB |
+| `serialize`, gzip | 2.54 MB | 3.69 MB | 13.69 MB |
+| `serializeCompact` | 0.30 MB | 0.44 MB | 1.09 MB |
+| `serializeCompact`, gzip | 0.21 MB | 0.31 MB | 0.69 MB |
+| `serializeCompact`, Brotli | 0.20 MB | 0.29 MB | 0.62 MB |
+
+`deserializeCompact` takes about as long as [`Gaddag.fromArray`](#performance), which is seconds for the largest dictionaries. Call it in a worker, and store the output of `serialize` if you need the dictionary again later. On a fast connection and a slow device, `serialize` output can be ready sooner in spite of its size.
+
+The same words always give the same bytes, so a hash of them makes a good `ETag`.
 
 ### Find all words with a given prefix
 

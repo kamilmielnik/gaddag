@@ -190,6 +190,25 @@ exceed the 4 GiB it can allocate.
 
 ***
 
+### serializeCompact()
+
+> **serializeCompact**(): `Uint8Array`
+
+Serializes the dictionary into the smallest format there is here, for sending
+it over a network. Compressing it is up to the caller: gzipped, real
+dictionaries take 5 to 13% of what gzipped [Gaddag.serialize](#serialize) output does.
+[Gaddag.deserializeCompact](#deserializecompact) reads it, but has to build the automaton
+again, while [Gaddag.deserialize](#deserialize) is instant.
+
+The same words give the same bytes, on every platform. Expects an automaton
+from [Gaddag.fromArray](#fromarray), or one that [Gaddag.validate](#validate) accepts.
+
+#### Returns
+
+`Uint8Array`
+
+***
+
 ### validate()
 
 > **validate**(): `void`
@@ -244,6 +263,37 @@ not check that lookups agree with each other.
 ##### bytes
 
 `Uint8Array`
+
+#### Returns
+
+`Gaddag`
+
+***
+
+### deserializeCompact()
+
+> `static` **deserializeCompact**(`bytes`, `maxWords?`): `Gaddag`
+
+Creates a Gaddag from the output of [Gaddag.serializeCompact](#serializecompact),
+by building it from the words again. This takes about as long as
+[Gaddag.fromArray](#fromarray) — seconds for the largest dictionaries — so keep the
+result, or its [Gaddag.serialize](#serialize) output, rather than call this often.
+
+Checks the bytes in full: throws an `Error` naming the failed check when they
+are malformed, and otherwise returns a Gaddag that passes
+[Gaddag.validate](#validate). A few hundred bytes can spell billions of words, so
+it also throws when there are more than `maxWords` of them, before it
+allocates memory for any. Lower the limit on bytes you did not write.
+
+#### Parameters
+
+##### bytes
+
+`Uint8Array`
+
+##### maxWords?
+
+`number` = `MAX_WORDS`
 
 #### Returns
 
