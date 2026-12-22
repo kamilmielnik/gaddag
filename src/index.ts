@@ -1,4 +1,3 @@
-export { encodeWords, scanWords } from './buildGaddag.ts';
 export {
   COMPACT_MAGIC,
   HEADER_BYTES,
@@ -11,4 +10,4 @@ export {
   SEPARATOR,
 } from './constants.ts';
 export { Gaddag } from './Gaddag.ts';
-export type * from './types.ts';
+export { type GaddagArcs } from './types.ts';

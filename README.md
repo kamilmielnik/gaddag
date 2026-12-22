@@ -69,7 +69,6 @@ Notes:
 - `Gaddag.deserialize` runs only cheap format checks. Call [`validate`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#validate) on bytes you did not serialize yourself. See [Garbage in, garbage out](#garbage-in-garbage-out).
 - [`serializeCompact`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#serializecompact) writes far fewer bytes than `serialize`, but reading them back takes as long as building the `Gaddag` from words. See [Send a GADDAG over a network](#send-a-gaddag-over-a-network).
 - All exports are named. There is no default export.
-- The first two steps of `Gaddag.fromArray`, `scanWords` and `encodeWords`, are exported with their types, for custom tooling. They collect the alphabet of a word list and turn its words into letter indices.
 
 There are two ways to use the API.
 

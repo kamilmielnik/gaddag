@@ -10,8 +10,7 @@ import { type EncodedWords, type GaddagArcs, type WordListScan } from './types.t
 
 /**
  * Collects the alphabet of a word list (ordered by UTF-16 code unit) and counts
- * the kept words and letters. Enforces {@link MAX_LETTERS} and {@link MAX_WORDS},
- * guarding every pipeline built on the scan.
+ * the kept words and letters. Enforces {@link MAX_LETTERS} and {@link MAX_WORDS}.
  */
 export function scanWords(words: readonly string[]): WordListScan {
   /**

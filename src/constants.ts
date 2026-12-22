@@ -9,9 +9,9 @@ export const MAX_WORD_LENGTH = 63;
 
 /**
  * Maximum number of words (2^25): even if all of them are {@link MAX_WORD_LENGTH}
- * letters long, a position among their letters fits in an Int32. `scanWords` —
- * and so `Gaddag.fromArray` — throws a `RangeError` when more words remain after
- * skipping empty and overlong ones.
+ * letters long, a position among their letters fits in an Int32.
+ * `Gaddag.fromArray` throws a `RangeError` when more words remain after skipping
+ * empty and overlong ones.
  */
 export const MAX_WORDS = 33_554_432;
 

@@ -14,7 +14,7 @@
 
 ### Removed
 
-- **Breaking:** `generateItems`, `sortItems`, and `insertItems`. `Gaddag.fromArray` no longer uses them, and builds the same automaton faster. `scanWords` and `encodeWords` are still exported.
+- **Breaking:** the exported build pipeline: `scanWords`, `encodeWords`, `generateItems`, `sortItems`, and `insertItems`, along with the `Alphabet`, `EncodedWords`, and `WordListScan` types. Use `Gaddag.fromArray`, which builds the same automaton faster.
 
 ### Fixed
 
