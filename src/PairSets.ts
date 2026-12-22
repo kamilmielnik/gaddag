@@ -1,6 +1,9 @@
 import { createHashKeys, HASH_LOW_BITS, HASH_LOW_MASK, mixBits } from './hash.ts';
 
-/** Larger sets hardly ever repeat, and take more memory to remember than the time they save is worth. */
+/**
+ * Larger sets repeat less often: hardly ever in English dictionaries, about a third of the time in the Polish one.
+ * Remembering them too takes more memory, and does not make building any faster.
+ */
 export const MAX_PAIRS_PER_SET = 4;
 
 const KEYS_PER_PAIR = 4;
