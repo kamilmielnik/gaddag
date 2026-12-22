@@ -12,6 +12,7 @@
 - **Breaking:** `Gaddag.validate` rejects a path that spells more than `MAX_WORD_LENGTH` letters. It capped the arcs of a path at `MAX_WORD_LENGTH` + 1 with or without a separator among them, so a 64-letter word passed. Everything `Gaddag.fromArray` builds still passes.
 - **Breaking:** the type declarations need TypeScript 5.7 or later. `gaddag.serialize` returns a `Uint8Array<ArrayBuffer>` instead of a plain `Uint8Array`, so its output can go straight to `fetch`, `Response`, `Blob`, and `crypto.subtle`, whose types reject bytes that might be in a `SharedArrayBuffer`.
 - `Gaddag.fromArray` is about 2.5 to 6 times faster on English, German, and Polish dictionaries. The larger ones gain the most. It reads all prefixes of the words backwards at once through the automaton of the words themselves, and so builds nearly every state just once, instead of inserting every split of every word. The automaton and the binary format are unchanged, and data serialized by earlier versions still loads, but the states are stored in another order: `Gaddag.serialize` returns other bytes than before for the same words, so checksums and ETags of them change.
+- On Node.js, `gaddag.has` is about 10 to 25% faster and `gaddag.hasPrefix` about 40 to 60%. ES modules gain more than CommonJS.
 
 ### Removed
 
