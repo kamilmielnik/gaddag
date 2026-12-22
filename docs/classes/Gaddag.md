@@ -277,7 +277,7 @@ not check that lookups agree with each other.
 
 ### deserializeCompact()
 
-> `static` **deserializeCompact**(`bytes`, `maxWords?`, `maxLetters?`): `Gaddag`
+> `static` **deserializeCompact**(`bytes`, `maxWords?`, `maxLetters?`, `maxArcs?`): `Gaddag`
 
 Creates a Gaddag from the output of [Gaddag.serializeCompact](#serializecompact),
 by building it again. This takes somewhat less time than
@@ -289,10 +289,12 @@ Checks the bytes in full: throws an `Error` naming the failed check when they
 are malformed, and otherwise returns a Gaddag that passes
 [Gaddag.validate](#validate). A few hundred bytes can spell billions of words, so
 it also throws when there are more than `maxWords` of them, or when they have
-more than `maxLetters` letters in total, before it starts to build. Lower both
-limits on bytes you did not write. The time and memory it takes can grow with
-the letters, so `maxWords` alone still lets through words several times longer
-than real ones.
+more than `maxLetters` letters in total, before it starts to build. While it
+builds, it throws a `RangeError` once there are more than `maxArcs` arcs, as
+[Gaddag.arcsCount](#arcscount) counts them. Lower all three limits on bytes you did
+not write: the letters bound the time it takes, and the arcs the memory. Large
+dictionaries have fewer arcs than letters, but crafted words can take about 30
+arcs per letter.
 
 #### Parameters
 
@@ -305,6 +307,10 @@ than real ones.
 `number` = `MAX_WORDS`
 
 ##### maxLetters?
+
+`number` = `Infinity`
+
+##### maxArcs?
 
 `number` = `Infinity`
 

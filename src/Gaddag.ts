@@ -134,17 +134,20 @@ export class Gaddag {
    * are malformed, and otherwise returns a Gaddag that passes
    * {@link Gaddag.validate}. A few hundred bytes can spell billions of words, so
    * it also throws when there are more than `maxWords` of them, or when they have
-   * more than `maxLetters` letters in total, before it starts to build. Lower both
-   * limits on bytes you did not write. The time and memory it takes can grow with
-   * the letters, so `maxWords` alone still lets through words several times longer
-   * than real ones.
+   * more than `maxLetters` letters in total, before it starts to build. While it
+   * builds, it throws a `RangeError` once there are more than `maxArcs` arcs, as
+   * {@link Gaddag.arcsCount} counts them. Lower all three limits on bytes you did
+   * not write: the letters bound the time it takes, and the arcs the memory. Large
+   * dictionaries have fewer arcs than letters, but crafted words can take about 30
+   * arcs per letter.
    */
   public static deserializeCompact(
     bytes: Uint8Array,
     maxWords: number = MAX_WORDS,
     maxLetters: number = Infinity,
+    maxArcs: number = Infinity,
   ): Gaddag {
-    const { builder, charCodes } = readCompact(bytes, Math.min(maxWords, MAX_WORDS), maxLetters);
+    const { builder, charCodes } = readCompact(bytes, Math.min(maxWords, MAX_WORDS), maxLetters, maxArcs);
     insertReversedPrefixes(builder);
     return new Gaddag(builder.finish(), charCodes);
   }

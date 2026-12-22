@@ -222,6 +222,22 @@ describe('Gaddag.deserializeCompact', () => {
     );
   });
 
+  it('rejects more arcs than the limit', () => {
+    const gaddag = Gaddag.fromArray(WORDS);
+    const bytes = gaddag.serializeCompact();
+    const { arcsCount } = gaddag;
+
+    expect(Gaddag.deserializeCompact(bytes, WORDS.length, Infinity, arcsCount).arcsCount).toBe(arcsCount);
+
+    // The words themselves take fewer arcs than their GADDAG, so 1 is too few to read them, and the others to build it.
+    for (const maxArcs of [1, arcsCount - 1, NaN]) {
+      expect(() => Gaddag.deserializeCompact(bytes, WORDS.length, Infinity, maxArcs)).toThrow(RangeError);
+      expect(() => Gaddag.deserializeCompact(bytes, WORDS.length, Infinity, maxArcs)).toThrow(
+        `Gaddag takes more than ${maxArcs} arcs`,
+      );
+    }
+  });
+
   it('accepts states that a minimal automaton would share', () => {
     // 'a' and 'b' each lead to a state of their own, though both take just 'c'.
     const c = 3 | WORD_END | LAST;

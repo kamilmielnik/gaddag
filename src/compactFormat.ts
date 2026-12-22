@@ -45,14 +45,16 @@ export function writeCompact(gaddag: Gaddag): Uint8Array {
  * up as if the words themselves were inserted into it: with all but the root
  * frozen. Throws an `Error` naming the failed check on malformed bytes, and on
  * ones that spell more than `maxWords` words or `maxLetters` letters in total.
+ * The builder throws a `RangeError` past `maxArcs` arcs, also after reading.
  * The words are never spelled, so reading takes no more than the bytes do.
  */
 export function readCompact(
   bytes: Uint8Array,
   maxWords: number,
   maxLetters: number,
+  maxArcs: number,
 ): { builder: Builder; charCodes: Int32Array } {
-  return new CompactReader(bytes, maxWords, maxLetters).read();
+  return new CompactReader(bytes, maxWords, maxLetters, maxArcs).read();
 }
 
 /**
@@ -192,7 +194,7 @@ class CompactReader {
 
   private arcsRead = 0;
 
-  private readonly builder = new Builder();
+  private readonly builder: Builder;
 
   // States, indexed by their number.
   /** Ref of each state in the builder, without the word-end bit. The bytes may repeat a state, but the builder does not. */
@@ -204,7 +206,7 @@ class CompactReader {
   private readonly letterCounts: Float64Array;
   private statesCount = 0;
 
-  constructor(bytes: Uint8Array, maxWords: number, maxLetters: number) {
+  constructor(bytes: Uint8Array, maxWords: number, maxLetters: number, maxArcs: number) {
     if (bytes.length < COMPACT_HEADER_BYTES) {
       throw invalidData(`truncated header, ${bytes.length} bytes`);
     }
@@ -239,6 +241,7 @@ class CompactReader {
     assertAlphabet(this.charCodes);
     this.labels = bytes.subarray(labelsOffset, targetsOffset);
     this.targetOffset = targetsOffset;
+    this.builder = new Builder(maxArcs);
     // A state has an arc at least, and number 0 stands for no state.
     this.refs = new Int32Array(arcCount + 1);
     this.heights = new Uint8Array(arcCount + 1);

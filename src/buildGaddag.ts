@@ -137,8 +137,8 @@ const PATH_DEPTH_COUNT = MAX_WORD_LENGTH + 1;
 
 const INITIAL_CAPACITY = 1 << 16;
 
-/** Refs pack an arc index into 30 bits (`(index << 1) | final` must stay within Int32). */
-const MAX_ARCS = 1 << 30;
+/** Refs pack an arc index into 30 bits (`(index << 1) | final` must stay within Int32), and index 0 is a sentinel. */
+const MAX_ARCS = (1 << 30) - 1;
 
 /**
  * Incremental minimal-automaton builder (Daciuk et al., 2000). Not a part of the public API.
@@ -171,10 +171,10 @@ export class Builder {
   private readonly pathCounts: Int32Array;
   private readonly pathFinal: Uint8Array;
 
-  /** Arc limit — always {@link MAX_ARCS} outside tests, which cannot build 2^30 arcs. */
+  /** Arc limit, the sentinel not included — {@link MAX_ARCS} unless the caller asks for a lower one. */
   private readonly maxArcs: number;
 
-  constructor(maxArcs = MAX_ARCS) {
+  constructor(maxArcs: number = MAX_ARCS) {
     this.labels = new Uint8Array(INITIAL_CAPACITY);
     this.targets = new Int32Array(INITIAL_CAPACITY);
     this.arcTop = 1;
@@ -186,7 +186,7 @@ export class Builder {
     this.pathTargets = new Int32Array(PATH_DEPTH_COUNT * MAX_ARCS_PER_STATE);
     this.pathCounts = new Int32Array(PATH_DEPTH_COUNT);
     this.pathFinal = new Uint8Array(PATH_DEPTH_COUNT);
-    this.maxArcs = maxArcs;
+    this.maxArcs = Math.min(maxArcs, MAX_ARCS);
   }
 
   /** Minimizes the root and returns all the arcs frozen so far. */
@@ -357,8 +357,9 @@ export class Builder {
   }
 
   private appendArcs(base: number, count: number): number {
-    if (this.arcTop + count > this.maxArcs) {
-      throw new RangeError(`Gaddag supports up to ${this.maxArcs} arcs`);
+    // Negated, so that a limit of NaN lets nothing through instead of everything.
+    if (!(this.arcTop - 1 + count <= this.maxArcs)) {
+      throw new RangeError(`Gaddag takes more than ${this.maxArcs} arcs`);
     }
 
     if (this.arcTop + count > this.labels.length) {

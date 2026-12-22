@@ -511,16 +511,16 @@ describe('encodeWords', () => {
 
 describe('Builder', () => {
   it('throws a RangeError instead of growing past its arc limit', () => {
-    // A three-letter chain freezes into three one-arc states after the sentinel at index 0: four arcs in all.
+    // A three-letter chain freezes into three one-arc states. The sentinel at index 0 does not count.
     function buildChain(maxArcs: number): void {
       const builder = new Builder(maxArcs);
       insertSequence(builder, [1, 2, 3]);
       builder.finish();
     }
 
-    expect(() => buildChain(3)).toThrow(RangeError);
-    expect(() => buildChain(3)).toThrow('Gaddag supports up to 3 arcs');
-    expect(() => buildChain(4)).not.toThrow();
+    expect(() => buildChain(2)).toThrow(RangeError);
+    expect(() => buildChain(2)).toThrow('Gaddag takes more than 2 arcs');
+    expect(() => buildChain(3)).not.toThrow();
   });
 
   it('keeps frozen states for later arcs after a restart', () => {
