@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 
-import { COMPACT_HEADER_BYTES, COMPACT_MAGIC, MAX_LETTERS, MAX_WORD_LENGTH, MAX_WORDS } from './constants.ts';
+import {
+  COMPACT_HEADER_BYTES,
+  COMPACT_MAGIC,
+  LETTER_MASK,
+  MAX_LETTERS,
+  MAX_WORD_LENGTH,
+  MAX_WORDS,
+} from './constants.ts';
 import { Gaddag } from './Gaddag.ts';
 
 const WORDS = [
@@ -77,6 +84,42 @@ function expectRoundTrip(words: string[]): void {
   expect(copy.serialize()).toEqual(gaddag.serialize());
 }
 
+/** The bytes may repeat a state or list a letter that no word has, but neither may show in the arcs. */
+function expectSameAsFromArray(gaddag: Gaddag): void {
+  const words = collectWords(gaddag);
+  const expected = Gaddag.fromArray(words);
+  const letters = Array.from(gaddag.arcLabels, (label) => gaddag.charCodes[(label & LETTER_MASK) - 1]);
+  const expectedLetters = Array.from(expected.arcLabels, (label) => expected.charCodes[(label & LETTER_MASK) - 1]);
+
+  expect(letters).toEqual(expectedLetters);
+  expect(gaddag.arcTargets).toEqual(expected.arcTargets);
+  expect(gaddag.rootRef).toBe(expected.rootRef);
+}
+
+/** A word is a path without a separator that ends at a word end, reversed. */
+function collectWords(gaddag: Gaddag): string[] {
+  const words: string[] = [];
+
+  function walk(ref: number, word: string): void {
+    for (let letter = 1; letter <= gaddag.charCodes.length; ++letter) {
+      const target = gaddag.getArc(ref, letter);
+
+      if (target !== 0) {
+        const longer = String.fromCharCode(gaddag.charCodes[letter - 1]) + word;
+
+        if ((target & 1) === 1) {
+          words.push(longer);
+        }
+
+        walk(target, longer);
+      }
+    }
+  }
+
+  walk(gaddag.rootRef, '');
+  return words;
+}
+
 describe('Gaddag.serializeCompact', () => {
   it('writes the documented format', () => {
     // The root leads to 'a' (a word, new state 1: 'b') and 'b' (no word, the same state).
@@ -141,7 +184,17 @@ describe('Gaddag.deserializeCompact', () => {
     expect(Gaddag.deserializeCompact(shifted.subarray(1, bytes.length + 1)).has('flames')).toBe(true);
   });
 
-  it('rejects more words than the limit, before spelling any', () => {
+  it('reads bytes without spelling their words', () => {
+    // 33,554,430 words with 805,306,370 letters.
+    const gaddag = Gaddag.deserializeCompact(compactDoubling(24));
+
+    expect(gaddag.has('ab'.repeat(12))).toBe(true);
+    expect(gaddag.has('ab'.repeat(13))).toBe(false);
+    expect(gaddag.arcsCount).toBeLessThan(1000);
+    expect(() => gaddag.validate()).not.toThrow();
+  });
+
+  it('rejects more words than the limit', () => {
     const bytes = Gaddag.fromArray(WORDS).serializeCompact();
 
     expect(Gaddag.deserializeCompact(bytes, WORDS.length).has('able')).toBe(true);
@@ -153,7 +206,7 @@ describe('Gaddag.deserializeCompact', () => {
     expect(() => Gaddag.deserializeCompact(compactDoubling(60), Infinity)).toThrow(`more than ${MAX_WORDS} words`);
   });
 
-  it('rejects more letters than the limit, before spelling any', () => {
+  it('rejects more letters than the limit', () => {
     const bytes = Gaddag.fromArray(WORDS).serializeCompact();
     const lettersCount = WORDS.join('').length;
 
@@ -229,7 +282,7 @@ describe('Gaddag.deserializeCompact', () => {
     expect(() => Gaddag.deserializeCompact(bytes)).toThrow(message);
   });
 
-  it('either rejects corrupted bytes or returns a valid automaton', () => {
+  it('either rejects corrupted bytes or returns what fromArray builds from their words', () => {
     const bytes = Gaddag.fromArray(WORDS).serializeCompact();
     const random = createRandom(7);
     let acceptedCount = 0;
@@ -251,6 +304,7 @@ describe('Gaddag.deserializeCompact', () => {
 
       if (gaddag) {
         gaddag.validate();
+        expectSameAsFromArray(gaddag);
         ++acceptedCount;
       }
     }

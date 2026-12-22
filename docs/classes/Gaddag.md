@@ -280,18 +280,19 @@ not check that lookups agree with each other.
 > `static` **deserializeCompact**(`bytes`, `maxWords?`, `maxLetters?`): `Gaddag`
 
 Creates a Gaddag from the output of [Gaddag.serializeCompact](#serializecompact),
-by building it from the words again. This takes about as long as
-[Gaddag.fromArray](#fromarray) — seconds for the largest dictionaries — so keep the
-result, or its [Gaddag.serialize](#serialize) output, rather than call this often.
+by building it again. This takes somewhat less time than
+[Gaddag.fromArray](#fromarray) — still about a second for the largest dictionaries,
+and more on a slow device — so keep the result, or its
+[Gaddag.serialize](#serialize) output, rather than call this often.
 
 Checks the bytes in full: throws an `Error` naming the failed check when they
 are malformed, and otherwise returns a Gaddag that passes
 [Gaddag.validate](#validate). A few hundred bytes can spell billions of words, so
 it also throws when there are more than `maxWords` of them, or when they have
-more than `maxLetters` letters in total, before it allocates memory for any.
-Lower both limits on bytes you did not write. The time and memory it takes
-grow with the letters, so `maxWords` alone still lets through words several
-times longer than real ones.
+more than `maxLetters` letters in total, before it starts to build. Lower both
+limits on bytes you did not write. The time and memory it takes can grow with
+the letters, so `maxWords` alone still lets through words several times longer
+than real ones.
 
 #### Parameters
 
@@ -322,12 +323,12 @@ Empty words and words longer than [MAX\_WORD\_LENGTH](../variables/MAX_WORD_LENG
 Throws a `TypeError` on a non-string entry and a `RangeError` past
 [MAX\_LETTERS](../variables/MAX_LETTERS.md) distinct UTF-16 code units, [MAX\_WORDS](../variables/MAX_WORDS.md) kept words,
 or 2^30 arcs, the unused sentinel included. On Bun, which allocates no typed
-array past 4 GiB, 2^30 distinct prefixes of the kept words and about 750
-million distinct states are limits too.
+array past 4 GiB, distinct states are limited too, to roughly 270 to 750
+million of them, depending on the words.
 
-Builds the minimal automaton of the words themselves first, and then adds
-every distinct prefix reversed, with a separator arc to the state the prefix
-leads to.
+Builds the minimal automaton of the words themselves first, and then reads
+all their prefixes backwards at once through it, which visits hardly more
+states than the result has.
 
 #### Parameters
 

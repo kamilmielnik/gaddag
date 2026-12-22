@@ -1,3 +1,4 @@
+import { Builder } from './buildGaddag.ts';
 import {
   COMPACT_HEADER_BYTES,
   COMPACT_MAGIC,
@@ -8,7 +9,6 @@ import {
   SEPARATOR,
 } from './constants.ts';
 import { type Gaddag } from './Gaddag.ts';
-import { type EncodedWords } from './types.ts';
 import { assertAlphabet, invalidData } from './validation.ts';
 
 /** Label bit marking an arc that completes a word. The arcs of a Gaddag keep it in their target refs instead. */
@@ -41,16 +41,17 @@ export function writeCompact(gaddag: Gaddag): Uint8Array {
 }
 
 /**
- * Reads the format documented on {@link COMPACT_MAGIC}. The words come out
- * sorted and without repeats. Throws an `Error` naming the failed check on
- * malformed bytes, and on ones that spell more than `maxWords` words or
- * `maxLetters` letters in total — before it allocates the memory to spell them.
+ * Reads the format documented on {@link COMPACT_MAGIC} into a builder, which ends
+ * up as if the words themselves were inserted into it: with all but the root
+ * frozen. Throws an `Error` naming the failed check on malformed bytes, and on
+ * ones that spell more than `maxWords` words or `maxLetters` letters in total.
+ * The words are never spelled, so reading takes no more than the bytes do.
  */
 export function readCompact(
   bytes: Uint8Array,
   maxWords: number,
   maxLetters: number,
-): { charCodes: Int32Array; encoded: EncodedWords } {
+): { builder: Builder; charCodes: Int32Array } {
   return new CompactReader(bytes, maxWords, maxLetters).read();
 }
 
@@ -189,15 +190,13 @@ class CompactReader {
   /** Position of the next target. */
   private targetOffset: number;
 
-  // Arcs in the order they are stored in, which puts the arcs of a new state among those of the state leading to it.
-  /** Number of the state each arc leads to, 0 for none. */
-  private readonly arcStates: Int32Array;
-  /** Next arc of the same state, 0 on the last one — the first arc overall is never the next one. */
-  private readonly nextArcs: Int32Array;
   private arcsRead = 0;
 
+  private readonly builder = new Builder();
+
   // States, indexed by their number.
-  private readonly firstArcs: Int32Array;
+  /** Ref of each state in the builder, without the word-end bit. The bytes may repeat a state, but the builder does not. */
+  private readonly refs: Int32Array;
   /** Letters on the longest path below each state. */
   private readonly heights: Uint8Array;
   /** How many words each state completes, and how many letters they take below it. */
@@ -240,19 +239,20 @@ class CompactReader {
     assertAlphabet(this.charCodes);
     this.labels = bytes.subarray(labelsOffset, targetsOffset);
     this.targetOffset = targetsOffset;
-    this.arcStates = new Int32Array(arcCount);
-    this.nextArcs = new Int32Array(arcCount);
     // A state has an arc at least, and number 0 stands for no state.
-    this.firstArcs = new Int32Array(arcCount + 1);
+    this.refs = new Int32Array(arcCount + 1);
     this.heights = new Uint8Array(arcCount + 1);
     this.wordCounts = new Float64Array(arcCount + 1);
     this.letterCounts = new Float64Array(arcCount + 1);
   }
 
-  public read(): { charCodes: Int32Array; encoded: EncodedWords } {
-    const { bytes, charCodes, labels } = this;
+  public read(): { builder: Builder; charCodes: Int32Array } {
+    const { builder, bytes, charCodes, labels } = this;
+
     // An empty dictionary has no arcs, and so no root either.
-    const root = labels.length === 0 ? NO_STATE : this.readState(0);
+    if (labels.length > 0) {
+      this.readState(0);
+    }
 
     if (this.arcsRead !== labels.length) {
       throw invalidData(`${labels.length - this.arcsRead} arcs past the last state`);
@@ -262,23 +262,21 @@ class CompactReader {
       throw invalidData(`${bytes.length - this.targetOffset} bytes past the last target`);
     }
 
-    return { charCodes, encoded: this.spellWords(root) };
+    return { builder, charCodes };
   }
 
   /**
    * Reads the state that `depth` letters lead to, and the new states below it.
-   * Returns its number: states are numbered in the order they end in, so a state
-   * can only lead to ones that are complete, which rules out cycles.
+   * States are numbered in the order they end in, so a state can only lead to ones
+   * that are complete, which rules out cycles.
    */
-  private readState(depth: number): number {
-    const { arcStates, heights, labels, letterCounts, nextArcs, wordCounts } = this;
+  private readState(depth: number): void {
+    const { heights, labels, letterCounts, wordCounts } = this;
 
     if (depth >= MAX_WORD_LENGTH) {
       throw invalidData(`a word is longer than ${MAX_WORD_LENGTH} letters`);
     }
 
-    const firstArc = this.arcsRead;
-    let previousArc = -1;
     let previousLetter = 0;
     let height = 0;
     let wordCount = 0;
@@ -310,22 +308,14 @@ class CompactReader {
         throw invalidData(`arc ${arc} leads nowhere`);
       }
 
-      const state = target === NEW_STATE ? this.readState(depth + 1) : Math.max(target - KNOWN_STATE_OFFSET, NO_STATE);
-
-      if (state > this.statesCount) {
-        throw invalidData(`arc ${arc} targets state ${state} of ${this.statesCount}`);
-      }
-
-      if (previousArc !== -1) {
-        nextArcs[previousArc] = arc;
-      }
-
-      arcStates[arc] = state;
+      const state =
+        target === NEW_STATE
+          ? this.readNewState(depth, letter, isWordEnd)
+          : this.linkKnownState(depth, letter, isWordEnd, arc, target);
       const arcWordCount = (isWordEnd ? 1 : 0) + wordCounts[state];
       wordCount += arcWordCount;
       letterCount += arcWordCount + letterCounts[state];
       height = Math.max(height, 1 + heights[state]);
-      previousArc = arc;
       previousLetter = letter;
 
       if (label >= LAST_ARC_FLAG) {
@@ -348,11 +338,35 @@ class CompactReader {
     }
 
     ++this.statesCount;
-    this.firstArcs[this.statesCount] = firstArc;
     heights[this.statesCount] = height;
     wordCounts[this.statesCount] = wordCount;
     letterCounts[this.statesCount] = letterCount;
+  }
+
+  /** Reads the state that an arc from the state at `depth` leads to. Returns its number. */
+  private readNewState(depth: number, letter: number, isWordEnd: boolean): number {
+    const { builder } = this;
+    builder.extend(depth, letter);
+    this.readState(depth + 1);
+
+    if (isWordEnd) {
+      builder.accept(depth + 1);
+    }
+
+    this.refs[this.statesCount] = builder.freeze(depth + 1) & ~1;
     return this.statesCount;
+  }
+
+  /** Adds an arc from the state at `depth` to one that has been read already, or to none. Returns its number. */
+  private linkKnownState(depth: number, letter: number, isWordEnd: boolean, arc: number, target: number): number {
+    const state = Math.max(target - KNOWN_STATE_OFFSET, NO_STATE);
+
+    if (state > this.statesCount) {
+      throw invalidData(`arc ${arc} targets state ${state} of ${this.statesCount}`);
+    }
+
+    this.builder.link(depth, letter, this.refs[state] | (isWordEnd ? 1 : 0));
+    return state;
   }
 
   private readTarget(): number {
@@ -375,45 +389,5 @@ class CompactReader {
     }
 
     throw invalidData(`a target takes more than ${MAX_TARGET_BYTES} bytes`);
-  }
-
-  /** Lists the words of the automaton in ascending order. */
-  private spellWords(root: number): EncodedWords {
-    const { arcStates, firstArcs, labels, letterCounts, nextArcs, wordCounts } = this;
-    const wordBytes = new Uint8Array(letterCounts[root]);
-    const wordOffsets = new Int32Array(wordCounts[root] + 1);
-    const path = new Uint8Array(MAX_WORD_LENGTH);
-    let offset = 0;
-    let wordIndex = 0;
-
-    function spellState(state: number, depth: number): void {
-      let arc = firstArcs[state];
-
-      do {
-        path[depth] = labels[arc] & LETTER_MASK;
-
-        if ((labels[arc] & WORD_END_FLAG) !== 0) {
-          for (let position = 0; position <= depth; ++position) {
-            wordBytes[offset + position] = path[position];
-          }
-
-          offset += depth + 1;
-          ++wordIndex;
-          wordOffsets[wordIndex] = offset;
-        }
-
-        if (arcStates[arc] !== NO_STATE) {
-          spellState(arcStates[arc], depth + 1);
-        }
-
-        arc = nextArcs[arc];
-      } while (arc !== 0);
-    }
-
-    if (root !== NO_STATE) {
-      spellState(root, 0);
-    }
-
-    return { wordBytes, wordOffsets };
   }
 }

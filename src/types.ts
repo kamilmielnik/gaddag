@@ -25,6 +25,15 @@ export interface EncodedWords {
   wordOffsets: Int32Array;
 }
 
+/** Arcs of an automaton under construction, parallel arrays in no particular order. */
+export interface ArcList {
+  letters: Uint8Array;
+  /** First arc of the state each arc leaves. */
+  sources: Int32Array;
+  /** Ref of the state each arc leads to. */
+  targets: Int32Array;
+}
+
 /** Arcs of a built automaton, as consumed by the `Gaddag` constructor. */
 export interface GaddagArcs {
   arcLabels: Uint8Array;

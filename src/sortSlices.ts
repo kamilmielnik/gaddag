@@ -17,14 +17,12 @@ const WIDE_DIGIT_BITS = 10;
 
 const NARROW_DIGIT_BITS = 6;
 
-/** Slices of a byte array holding letter indices 1..63, each read from its start in the direction of `step`. */
+/** Slices of a byte array holding letter indices 1..63. */
 export interface Slices {
   bytes: Uint8Array;
   lengths: Uint8Array;
   /** Position of the first letter of each slice. */
   starts: Int32Array;
-  /** 1 reads the slices forwards, -1 backwards. */
-  step: 1 | -1;
 }
 
 /**
@@ -45,7 +43,6 @@ class SliceSorter {
   private readonly bytes: Uint8Array;
   private readonly lengths: Uint8Array;
   private readonly starts: Int32Array;
-  private readonly step: number;
 
   private readonly indices: Int32Array;
   private readonly keys: Int32Array;
@@ -57,11 +54,10 @@ class SliceSorter {
   private readonly narrowCounts = new Int32Array(1 << NARROW_DIGIT_BITS);
   private readonly wideCounts = new Int32Array(1 << WIDE_DIGIT_BITS);
 
-  constructor({ bytes, lengths, starts, step }: Slices) {
+  constructor({ bytes, lengths, starts }: Slices) {
     this.bytes = bytes;
     this.lengths = lengths;
     this.starts = starts;
-    this.step = step;
     this.indices = new Int32Array(starts.length);
     this.keys = new Int32Array(starts.length);
     this.spareIndices = new Int32Array(starts.length);
@@ -110,16 +106,16 @@ class SliceSorter {
 
   /** Packs the letters of each slice from `depth` on into its key, first letter highest, 0 past the end. */
   private fillKeys(low: number, high: number, depth: number): void {
-    const { bytes, indices, keys, lengths, starts, step } = this;
+    const { bytes, indices, keys, lengths, starts } = this;
 
     for (let index = low; index < high; ++index) {
       const slice = indices[index];
-      const start = starts[slice] + step * depth;
+      const start = starts[slice] + depth;
       const remaining = lengths[slice] - depth;
       let key = 0;
 
       for (let position = 0; position < LETTERS_PER_KEY; ++position) {
-        key = (key << LETTER_BITS) | (position < remaining ? bytes[start + step * position] : 0);
+        key = (key << LETTER_BITS) | (position < remaining ? bytes[start + position] : 0);
       }
 
       keys[index] = key;

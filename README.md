@@ -67,7 +67,7 @@ Notes:
 - A [`Gaddag`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md) is immutable by convention, not enforcement. To change the dictionary, build a new one with [`Gaddag.fromArray`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#fromarray).
 - The backing typed arrays are exposed directly. Treat them as read-only: writing to them corrupts the automaton. Given a 4-byte-aligned input, [`Gaddag.deserialize`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#deserialize) returns a `Gaddag` that shares the input's buffer, so treat that buffer as read-only too.
 - `Gaddag.deserialize` runs only cheap format checks. Call [`validate`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#validate) on bytes you did not serialize yourself. See [Garbage in, garbage out](#garbage-in-garbage-out).
-- [`serializeCompact`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#serializecompact) writes far fewer bytes than `serialize`, but reading them back takes as long as building the `Gaddag` from words. See [Send a GADDAG over a network](#send-a-gaddag-over-a-network).
+- [`serializeCompact`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#serializecompact) writes far fewer bytes than `serialize`, but reading them back builds the automaton again. See [Send a GADDAG over a network](#send-a-gaddag-over-a-network).
 - All exports are named. There is no default export.
 
 There are two ways to use the API.
@@ -134,8 +134,7 @@ const isWord = (ref & 1) === 1; // true
 | Word length (`MAX_WORD_LENGTH`) | 63 | The word is skipped. No board is that long anyway. |
 | Word count (`MAX_WORDS`) | 33,554,432 (`2^25`) | `Gaddag.fromArray` throws a `RangeError` if more words remain after skipping. Even if all of them are 63 letters long, a position among their letters fits in a 32-bit integer. |
 | Arc count, with the unused sentinel | 1,073,741,824 (`2^30`) | `Gaddag.fromArray` throws a `RangeError`. An arc index and the word-end bit share one 31-bit state ref. Real dictionaries stay far below it, but long random words share little and can add nearly 2,000 arcs each. |
-| Distinct prefixes of all kept words, on Bun | 1,073,741,824 (`2^30`) | `Gaddag.fromArray` throws a `RangeError`: every distinct prefix takes a 4-byte entry, and Bun allocates no typed array past 4 GiB. `MAX_WORDS` words always fit if they average 32 letters or fewer. Node.js allocates larger arrays. |
-| Distinct states, on Bun | 751,619,276 (70% of `2^30`) | `Gaddag.fromArray` throws a `RangeError`: the table that finds duplicate states would have to grow past 4 GiB, and Bun allocates no larger typed array. Long random words reach this before the arc limit, because nearly every arc of theirs is a state of its own. |
+| Distinct states, on Bun | roughly 270 to 750 million, depending on the words | `Gaddag.fromArray` throws a `RangeError`: the tables that find duplicate states would have to grow past 4 GiB, and Bun allocates no larger typed array. Long random words reach this before the arc limit, because nearly every arc of theirs is a state of its own. |
 | Arc count for `serialize`, on Bun | about 859 million | `serialize` throws a `RangeError`: an arc takes 5 bytes, and Bun allocates no typed array past 4 GiB. |
 
 `MAX_LETTERS` and `MAX_WORD_LENGTH` count UTF-16 code units, not code points. A character outside the Basic Multilingual Plane, such as an emoji or a rare CJK ideograph, is a surrogate pair: it takes two alphabet slots and two of a word's 63 characters. Such words still match correctly, and `hasPrefix` accepts a lone leading surrogate as a prefix.
@@ -242,7 +241,7 @@ const bytes = new Uint8Array(await response.arrayBuffer());
 const gaddag = Gaddag.deserializeCompact(bytes, 500_000, 5_000_000);
 ```
 
-These limits leave room for either English dictionary below. Set them just above what your dictionary needs. The one on letters matters most: building time and memory grow with the letters, and under a limit on words alone, crafted bytes can spell words of 63 letters each.
+These limits leave room for either English dictionary below. Set them just above what your dictionary needs. The one on letters matters most: building time and memory can grow with the letters, and under a limit on words alone, crafted bytes can spell words of 63 letters each.
 
 | Size | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |
@@ -252,7 +251,7 @@ These limits leave room for either English dictionary below. Set them just above
 | `serializeCompact`, gzip | 0.21 MB | 0.31 MB | 0.69 MB |
 | `serializeCompact`, Brotli | 0.20 MB | 0.29 MB | 0.62 MB |
 
-`deserializeCompact` takes about as long as [`Gaddag.fromArray`](#performance), which is seconds for the largest dictionaries. Call it in a worker, and store the output of `serialize` if you need the dictionary again later. On a fast connection and a slow device, `serialize` output can be ready sooner in spite of its size.
+`deserializeCompact` takes somewhat less time than [`Gaddag.fromArray`](#performance): about a second for the largest dictionary below on a fast computer, and more on a slow device. Call it in a worker, and store the output of `serialize` if you need the dictionary again later. On a fast connection and a slow device, `serialize` output can be ready sooner in spite of its size.
 
 The same words always give the same bytes, so a hash of them makes a good `ETag`.
 

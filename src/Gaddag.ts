@@ -13,6 +13,7 @@ import {
   MAX_WORDS,
   SEPARATOR,
 } from './constants.ts';
+import { insertReversedPrefixes } from './insertReversedPrefixes.ts';
 import { type GaddagArcs } from './types.ts';
 import { assertAlphabet, invalidData } from './validation.ts';
 
@@ -53,12 +54,12 @@ export class Gaddag {
    * Throws a `TypeError` on a non-string entry and a `RangeError` past
    * {@link MAX_LETTERS} distinct UTF-16 code units, {@link MAX_WORDS} kept words,
    * or 2^30 arcs, the unused sentinel included. On Bun, which allocates no typed
-   * array past 4 GiB, 2^30 distinct prefixes of the kept words and about 750
-   * million distinct states are limits too.
+   * array past 4 GiB, distinct states are limited too, to roughly 270 to 750
+   * million of them, depending on the words.
    *
-   * Builds the minimal automaton of the words themselves first, and then adds
-   * every distinct prefix reversed, with a separator arc to the state the prefix
-   * leads to.
+   * Builds the minimal automaton of the words themselves first, and then reads
+   * all their prefixes backwards at once through it, which visits hardly more
+   * states than the result has.
    */
   public static fromArray(words: readonly string[]): Gaddag {
     const scan = scanWords(words);
@@ -124,26 +125,28 @@ export class Gaddag {
 
   /**
    * Creates a {@link Gaddag} from the output of {@link Gaddag.serializeCompact},
-   * by building it from the words again. This takes about as long as
-   * {@link Gaddag.fromArray} — seconds for the largest dictionaries — so keep the
-   * result, or its {@link Gaddag.serialize} output, rather than call this often.
+   * by building it again. This takes somewhat less time than
+   * {@link Gaddag.fromArray} — still about a second for the largest dictionaries,
+   * and more on a slow device — so keep the result, or its
+   * {@link Gaddag.serialize} output, rather than call this often.
    *
    * Checks the bytes in full: throws an `Error` naming the failed check when they
    * are malformed, and otherwise returns a Gaddag that passes
    * {@link Gaddag.validate}. A few hundred bytes can spell billions of words, so
    * it also throws when there are more than `maxWords` of them, or when they have
-   * more than `maxLetters` letters in total, before it allocates memory for any.
-   * Lower both limits on bytes you did not write. The time and memory it takes
-   * grow with the letters, so `maxWords` alone still lets through words several
-   * times longer than real ones.
+   * more than `maxLetters` letters in total, before it starts to build. Lower both
+   * limits on bytes you did not write. The time and memory it takes can grow with
+   * the letters, so `maxWords` alone still lets through words several times longer
+   * than real ones.
    */
   public static deserializeCompact(
     bytes: Uint8Array,
     maxWords: number = MAX_WORDS,
     maxLetters: number = Infinity,
   ): Gaddag {
-    const { charCodes, encoded } = readCompact(bytes, Math.min(maxWords, MAX_WORDS), maxLetters);
-    return new Gaddag(buildArcs(encoded), charCodes);
+    const { builder, charCodes } = readCompact(bytes, Math.min(maxWords, MAX_WORDS), maxLetters);
+    insertReversedPrefixes(builder);
+    return new Gaddag(builder.finish(), charCodes);
   }
 
   /**

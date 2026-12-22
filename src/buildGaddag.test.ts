@@ -257,6 +257,30 @@ describe('Gaddag.fromArray', () => {
     }
   });
 
+  it.each([
+    // 'as' and 'bs' put the same arcs behind 'a' and 'b', but only 'a' is a word.
+    [['a', 'as', 'bs']],
+    // The same goes for 'ca' and 'cb' further back, and nothing follows the word 'a'.
+    [['a', 'cas', 'cbs']],
+    [['a', 'b', 'ca', 'cb', 'cas', 'cbs', 'das', 'dbs']],
+  ])('shares a state between letters that are a word and ones that are not: %j', (words) => {
+    const gaddag = Gaddag.fromArray(words);
+
+    expect(collectSequences(gaddag)).toEqual(spellSequences(gaddag, words));
+    expectMinimal(gaddag);
+  });
+
+  it('builds a minimal automaton from many words that share a long run of letters in the middle', () => {
+    // Every letter of the run is followed back in all the words at once.
+    const randomWord = createRandomWordGenerator(13, 'bcdefg', 5);
+    const words = Array.from({ length: 300 }, () => `${randomWord()}${'a'.repeat(50)}${randomWord()}`);
+    const gaddag = Gaddag.fromArray(words);
+
+    expect(() => gaddag.validate()).not.toThrow();
+    expect(collectSequences(gaddag)).toEqual(spellSequences(gaddag, words));
+    expectMinimal(gaddag);
+  });
+
   it('leaves the word list as it was', () => {
     const words = Object.freeze(['b', 'a', 'b', '', 'ab']);
 
@@ -517,11 +541,29 @@ describe('Builder', () => {
     });
   });
 
+  it('appends a state without looking for an equivalent one', () => {
+    const builder = new Builder();
+    builder.extend(0, 1);
+    builder.link(1, 3, 1);
+    const frozenRef = builder.freeze(1);
+    builder.extend(0, 2);
+    builder.link(1, 3, 1);
+    builder.accept(1);
+
+    expect(frozenRef).toBe(1 << 1);
+    expect(builder.append(1)).toBe((2 << 1) | 1);
+    expect(builder.listArcs()).toEqual({
+      letters: Uint8Array.from([3, 3, 1, 2]),
+      sources: Int32Array.from([1, 2, 0, 0]),
+      targets: Int32Array.from([1, 1, 1 << 1, (2 << 1) | 1]),
+    });
+  });
+
   it('tells states apart also when all their hashes collide', () => {
     const randomWord = createRandomWordGenerator(5, 'abc', 6);
     const words = Array.from({ length: 200 }, randomWord);
     const expected = Gaddag.fromArray(words);
-    // Keys of 0 hash every state to 0.
+    // Keys of 0 hash every state to 0, and every set of pairs that leads to one.
     const random = spyOn(Math, 'random').mockReturnValue(0);
 
     try {

@@ -2,12 +2,12 @@ import { describe, expect, it } from 'bun:test';
 
 import { type Slices, sortSlices } from './sortSlices.ts';
 
-function createSlices(words: number[][], step: 1 | -1): Slices {
+function createSlices(words: number[][]): Slices {
   const starts: number[] = [];
   let offset = 0;
 
   for (const word of words) {
-    starts.push(step === 1 ? offset : offset + word.length - 1);
+    starts.push(offset);
     offset += word.length;
   }
 
@@ -15,7 +15,6 @@ function createSlices(words: number[][], step: 1 | -1): Slices {
     bytes: Uint8Array.from(words.flat()),
     lengths: Uint8Array.from(words, (word) => word.length),
     starts: Int32Array.from(starts),
-    step,
   };
 }
 
@@ -43,14 +42,11 @@ function compareWords(left: number[], right: number[]): number {
 }
 
 function expectSorted(words: number[][]): void {
-  for (const step of [1, -1] as const) {
-    const order = sortSlices(createSlices(words, step));
-    const spelled = words.map((word) => (step === 1 ? word : [...word].reverse()));
-    const expected = [...spelled].sort(compareWords);
+  const order = sortSlices(createSlices(words));
+  const expected = [...words].sort(compareWords);
 
-    expect([...order].sort((left, right) => left - right)).toEqual(words.map((_, index) => index));
-    expect([...order].map((index) => spelled[index])).toEqual(expected);
-  }
+  expect([...order].sort((left, right) => left - right)).toEqual(words.map((_, index) => index));
+  expect([...order].map((index) => words[index])).toEqual(expected);
 }
 
 describe('sortSlices', () => {

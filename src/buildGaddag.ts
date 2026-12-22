@@ -1,12 +1,14 @@
 import {
   LAST_ARC_FLAG,
+  LETTER_MASK,
   MAX_ARCS_PER_STATE,
   MAX_CHAR_CODE,
   MAX_LETTERS,
   MAX_WORD_LENGTH,
   MAX_WORDS,
 } from './constants.ts';
-import { type EncodedWords, type GaddagArcs, type WordListScan } from './types.ts';
+import { createHashKeys, HASH_LOW_BITS, HASH_LOW_MASK, mixBits } from './hash.ts';
+import { type ArcList, type EncodedWords, type GaddagArcs, type WordListScan } from './types.ts';
 
 /**
  * Collects the alphabet of a word list (ordered by UTF-16 code unit) and counts
@@ -138,17 +140,12 @@ const INITIAL_CAPACITY = 1 << 16;
 /** Refs pack an arc index into 30 bits (`(index << 1) | final` must stay within Int32). */
 const MAX_ARCS = 1 << 30;
 
-/** Low bits of a target ref hashed under one key; the rest shares another key with the letter. */
-const HASH_LOW_BITS = 19;
-
-const HASH_LOW_MASK = (1 << HASH_LOW_BITS) - 1;
-
 /**
  * Incremental minimal-automaton builder (Daciuk et al., 2000). Not a part of the public API.
  *
  * It keeps one path of temporary states, from the root at depth 0 down. Sorted
- * sequences go in arc by arc, through {@link extend}, {@link accept}, {@link link}
- * and {@link freeze}. It is the caller who keeps track of the path and freezes it
+ * sequences go in arc by arc, through {@link extend}, {@link accept}, {@link link},
+ * {@link freeze} and {@link append}. It is the caller who keeps track of the path and freezes it
  * before {@link finish}.
  */
 export class Builder {
@@ -184,7 +181,7 @@ export class Builder {
     this.table = new Int32Array(INITIAL_CAPACITY);
     this.tableHashes = new Int32Array(INITIAL_CAPACITY);
     this.tableCount = 0;
-    this.hashKeys = createHashKeys();
+    this.hashKeys = createHashKeys(2 * MAX_ARCS_PER_STATE);
     this.pathLetters = new Uint8Array(PATH_DEPTH_COUNT * MAX_ARCS_PER_STATE);
     this.pathTargets = new Int32Array(PATH_DEPTH_COUNT * MAX_ARCS_PER_STATE);
     this.pathCounts = new Int32Array(PATH_DEPTH_COUNT);
@@ -198,6 +195,36 @@ export class Builder {
     const arcLabels = this.labels.slice(0, this.arcTop);
     const arcTargets = this.targets.slice(0, this.arcTop);
     return { arcLabels, arcTargets, rootRef };
+  }
+
+  /** Lists the arcs frozen so far, and then those of the root, which counts as the state with its first arc at 0. */
+  public listArcs(): ArcList {
+    const frozenCount = this.arcTop - 1;
+    const rootCount = this.pathCounts[0];
+    const letters = new Uint8Array(frozenCount + rootCount);
+    const sources = new Int32Array(letters.length);
+    const targets = new Int32Array(letters.length);
+    let firstArc = 1;
+
+    for (let index = 0; index < frozenCount; ++index) {
+      const label = this.labels[index + 1];
+      letters[index] = label & LETTER_MASK;
+      sources[index] = firstArc;
+
+      if (label >= LAST_ARC_FLAG) {
+        firstArc = index + 2;
+      }
+    }
+
+    targets.set(this.targets.subarray(1, this.arcTop));
+    letters.set(this.pathLetters.subarray(0, rootCount), frozenCount);
+    targets.set(this.pathTargets.subarray(0, rootCount), frozenCount);
+    return { letters, sources, targets };
+  }
+
+  /** Index past the last frozen arc, and so past the first arc of every frozen state. */
+  public get arcsEnd(): number {
+    return this.arcTop;
   }
 
   /** Empties the root, whose arcs so far are dropped. The states frozen below it stay available for {@link link}. */
@@ -229,9 +256,25 @@ export class Builder {
   /** Minimizes the state at `depth`, patches its parent's dangling arc, and returns the ref. */
   public freeze(depth: number): number {
     const ref = this.registerState(depth);
+    this.patchParent(depth, ref);
+    return ref;
+  }
+
+  /**
+   * Does what {@link freeze} does, but without looking for an equivalent state,
+   * nor letting later ones find this one. It is the caller who knows that there
+   * will be none.
+   */
+  public append(depth: number): number {
+    const firstArc = this.appendArcs(depth * MAX_ARCS_PER_STATE, this.pathCounts[depth]);
+    const ref = (firstArc << 1) | this.pathFinal[depth];
+    this.patchParent(depth, ref);
+    return ref;
+  }
+
+  private patchParent(depth: number, ref: number): void {
     const parentBase = (depth - 1) * MAX_ARCS_PER_STATE;
     this.pathTargets[parentBase + this.pathCounts[depth - 1] - 1] = ref;
-    return ref;
   }
 
   /** Returns the ref of a frozen state equivalent to the temporary state at `depth`. */
@@ -281,10 +324,8 @@ export class Builder {
    * build take quadratic time. The keys never reach the output: arcs are laid
    * out in insertion order.
    *
-   * An arc's 37 bits are split evenly between two keys, because a difference in
-   * the high bits of a factor survives only in the high bits of a product. At
-   * worst, two states that differ only in the top bit of a 19-bit half collide
-   * with a chance of 1 in 2^14.
+   * An arc's 37 bits are split evenly between two keys: the letter goes with the
+   * high bits of the target. See {@link createHashKeys}.
    */
   private hashPath(base: number, count: number): number {
     const { hashKeys, pathLetters, pathTargets } = this;
@@ -366,16 +407,4 @@ export class Builder {
       this.tableHashes[slot] = hash;
     }
   }
-}
-
-function createHashKeys(): Int32Array {
-  return Int32Array.from({ length: 2 * MAX_ARCS_PER_STATE }, () => Math.random() * 2 ** 32);
-}
-
-/** MurmurHash3's finalizer: spreads every bit into the low ones, which pick the slot. */
-function mixBits(value: number): number {
-  let mixed = value;
-  mixed = Math.imul(mixed ^ (mixed >>> 16), 0x85ebca6b);
-  mixed = Math.imul(mixed ^ (mixed >>> 13), 0xc2b2ae35);
-  return mixed ^ (mixed >>> 16);
 }
