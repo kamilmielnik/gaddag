@@ -33,6 +33,8 @@ const TARGET_BITS = 7;
 /** Five groups hold every number a state can have. */
 const MAX_TARGET_BYTES = 5;
 
+const INITIAL_LIST_CAPACITY = 1024;
+
 /** Writes the format documented on {@link COMPACT_MAGIC}. */
 export function writeCompact(gaddag: Gaddag): Uint8Array {
   return new CompactWriter(gaddag).write();
@@ -59,8 +61,8 @@ export function readCompact(
  */
 class CompactWriter {
   private readonly gaddag: Gaddag;
-  private readonly labels: number[] = [];
-  private readonly targets: number[] = [];
+  private readonly labels = new ByteList();
+  private readonly targets = new ByteList();
 
   /** Number of each state written so far, indexed by its first arc. 0 for the others. */
   private readonly stateNumbers: Int32Array;
@@ -73,7 +75,8 @@ class CompactWriter {
 
   public write(): Uint8Array {
     this.writeRoot();
-    const { labels, targets } = this;
+    const labels = this.labels.toBytes();
+    const targets = this.targets.toBytes();
     const { charCodes } = this.gaddag;
     const labelsOffset = COMPACT_HEADER_BYTES + 2 * charCodes.length;
     const bytes = new Uint8Array(labelsOffset + labels.length + targets.length);
@@ -151,6 +154,28 @@ class CompactWriter {
 
     ++this.statesCount;
     this.stateNumbers[firstArc] = this.statesCount;
+  }
+}
+
+/** A list of bytes that grows as they are added. Node.js limits a plain array to 2^27 elements, and those take 8 bytes each. */
+class ByteList {
+  private bytes = new Uint8Array(INITIAL_LIST_CAPACITY);
+  private length = 0;
+
+  public push(byte: number): void {
+    if (this.length === this.bytes.length) {
+      const bytes = new Uint8Array(2 * this.bytes.length);
+      bytes.set(this.bytes);
+      this.bytes = bytes;
+    }
+
+    this.bytes[this.length] = byte;
+    ++this.length;
+  }
+
+  /** The bytes added so far, not copied. */
+  public toBytes(): Uint8Array {
+    return this.bytes.subarray(0, this.length);
   }
 }
 
