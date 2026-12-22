@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [5.0.0] - 2026-12-22
 
 ### Added
 
@@ -115,7 +115,8 @@
 
 Initial release.
 
-[Unreleased]: https://github.com/kamilmielnik/gaddag/compare/4.0.0...HEAD
+[Unreleased]: https://github.com/kamilmielnik/gaddag/compare/5.0.0...HEAD
+[5.0.0]: https://github.com/kamilmielnik/gaddag/compare/4.0.0...5.0.0
 [4.0.0]: https://github.com/kamilmielnik/gaddag/compare/3.0.0...4.0.0
 [3.0.0]: https://github.com/kamilmielnik/gaddag/compare/2.0.0...3.0.0
 [2.0.0]: https://github.com/kamilmielnik/gaddag/compare/1.0.0...2.0.0
