@@ -11,6 +11,12 @@ Arcs of a state are contiguous and sorted by letter; the last one is marked with
 [LAST\_ARC\_FLAG](../variables/LAST_ARC_FLAG.md) in its label. An arc label stores the letter index
 (1..63, 0 = separator) in its low 6 bits.
 
+The first [Gaddag.has](#has) or [Gaddag.hasPrefix](#hasprefix) with three letters or
+more builds a table that takes the later ones through their last three letters
+at once. Building it takes less than a millisecond on a fast computer. The table
+takes `4 * (letters + 1) ** 3` bytes: 77 KiB for the 26 letters of English, and
+1 MiB for the largest alphabet.
+
 ## Constructors
 
 ### Constructor

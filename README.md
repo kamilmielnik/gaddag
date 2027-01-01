@@ -66,6 +66,7 @@ Notes:
 
 - A [`Gaddag`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md) is immutable by convention, not enforcement. To change the dictionary, build a new one with [`Gaddag.fromArray`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#fromarray).
 - The backing typed arrays are exposed directly. Treat them as read-only: writing to them corrupts the automaton. Given a 4-byte-aligned input, [`Gaddag.deserialize`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#deserialize) returns a `Gaddag` that shares the input's buffer, so treat that buffer as read-only too.
+- The first `has` or `hasPrefix` with three letters or more builds a table that speeds up the later ones. Building it takes less than a millisecond on a fast computer. The table takes 77 KiB for the 26 letters of English, and 1 MiB for the largest alphabet. `getArc` does not need it, so a move generator that walks arcs never pays for it.
 - `Gaddag.deserialize` runs only cheap format checks. Call [`validate`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#validate) on bytes you did not serialize yourself. See [Garbage in, garbage out](#garbage-in-garbage-out).
 - [`serializeCompact`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#serializecompact) writes far fewer bytes than `serialize`, but reading them back builds the automaton again. See [Send a GADDAG over a network](#send-a-gaddag-over-a-network).
 - All exports are named. There is no default export.

@@ -111,6 +111,104 @@ describe('Gaddag', () => {
     });
   });
 
+  describe('has and hasPrefix', () => {
+    /** Lists every string of 1 to `maxLength` of the given characters, the shortest first. */
+    function stringsOf(characters: string, maxLength: number): string[] {
+      const strings = [''];
+
+      for (let index = 0; strings[index].length < maxLength; ++index) {
+        for (const character of characters) {
+          strings.push(strings[index] + character);
+        }
+      }
+
+      return strings.slice(1);
+    }
+
+    function expectToMatch(gaddag: Gaddag, words: readonly string[], queries: readonly string[]): void {
+      const wordsSet = new Set(words);
+      const prefixesSet = new Set(words.flatMap((word) => Array.from(word, (_, index) => word.slice(0, index + 1))));
+
+      for (const query of queries) {
+        expect(`${query}: ${gaddag.has(query)}`).toBe(`${query}: ${wordsSet.has(query)}`);
+        expect(`${query}: ${gaddag.hasPrefix(query)}`).toBe(`${query}: ${prefixesSet.has(query)}`);
+      }
+    }
+
+    it('agree with a set of the words on every string of up to 5 letters, in and out of the alphabet', () => {
+      // '_' sorts below the alphabet, 'c' inside of it, and 'z' above.
+      const queries = stringsOf('_abcdz', 5);
+
+      for (const step of [1, 3, 7, 31]) {
+        const words = stringsOf('abd', 5).filter((_, index) => index % step === 0);
+
+        expectToMatch(Gaddag.fromArray(words), words, queries);
+        expectToMatch(Gaddag.deserialize(Gaddag.fromArray(words).serialize()), words, queries.toReversed());
+      }
+    });
+
+    it('agree with a set of the words on words of one length only', () => {
+      const queries = stringsOf('ab_', 5);
+
+      for (const length of [1, 2, 3, 4]) {
+        const words = stringsOf('ab', length).filter((word) => word.length === length);
+        expectToMatch(Gaddag.fromArray(words), words, queries);
+      }
+    });
+
+    it('agree with a set of the words on the largest alphabet', () => {
+      const letters = Array.from({ length: MAX_LETTERS }, (_, index) => String.fromCharCode(48 + index));
+      const words = letters.flatMap((letter, index) => [
+        letter + letters[MAX_LETTERS - 1 - index] + letter,
+        letter + letter + letters[MAX_LETTERS - 1] + letters[MAX_LETTERS - 1],
+      ]);
+      const queries = letters.flatMap((first) => letters.map((second) => first + second + first));
+
+      expectToMatch(Gaddag.fromArray(words), words, [...words, ...queries]);
+    });
+
+    it('reject words with a letter outside the alphabet at any position', () => {
+      const gaddag = Gaddag.fromArray(WORDS);
+
+      for (const word of WORDS) {
+        for (let index = 0; index < word.length; ++index) {
+          for (const character of ['!', 'j', '{', 'ż', '\uffff']) {
+            const misspelled = word.slice(0, index) + character + word.slice(index + 1);
+            expect(gaddag.has(misspelled)).toBe(false);
+            expect(gaddag.hasPrefix(misspelled)).toBe(false);
+          }
+        }
+      }
+    });
+
+    it('find nothing in an empty dictionary', () => {
+      const gaddag = Gaddag.fromArray([]);
+
+      for (const word of ['a', 'ab', 'abc', 'abcd']) {
+        expect(gaddag.has(word)).toBe(false);
+        expect(gaddag.hasPrefix(word)).toBe(false);
+      }
+    });
+
+    it('work on a frozen gaddag', () => {
+      const gaddag = Gaddag.fromArray(WORDS);
+      Object.freeze(gaddag);
+
+      expectToMatch(gaddag, WORDS, [...WORDS, 'fla', 'lam', 'cards']);
+    });
+
+    it('accept an alphabet too large to validate, which only the constructor can pass', () => {
+      const { arcLabels, arcTargets, rootRef } = Gaddag.fromArray(WORDS);
+      const charCodes = Int32Array.from({ length: 2000 }, (_, index) => index + 1);
+      const gaddag = new Gaddag({ arcLabels, arcTargets, rootRef }, charCodes);
+
+      for (const word of ['able', '\u0001\u0002\u0003', '\u07d0\u07d0\u07d0', '\u07d0\u07d0\u07d0\u07d0']) {
+        expect(typeof gaddag.has(word)).toBe('boolean');
+        expect(typeof gaddag.hasPrefix(word)).toBe('boolean');
+      }
+    });
+  });
+
   describe('getArc', () => {
     it('exposes every rev(prefix)+separator+suffix decomposition', () => {
       const gaddag = Gaddag.fromArray(WORDS);
@@ -824,6 +922,31 @@ describe('Gaddag', () => {
 
       expect(unterminatedRoot(MAX_ARCS_PER_STATE - 1).has('b')).toBe(true);
       expect(unterminatedRoot(MAX_ARCS_PER_STATE).has('b')).toBe(false);
+    });
+
+    it('terminates on any single corrupted arc', () => {
+      const { arcLabels, arcTargets, charCodes, rootRef } = Gaddag.fromArray(WORDS);
+
+      function expectToTerminate(labels: Uint8Array, targets: Int32Array): void {
+        const corrupted = new Gaddag({ arcLabels: labels, arcTargets: targets, rootRef }, charCodes);
+
+        for (const word of ['a', 'ba', 'car', 'able', 'flames', 'zzz', '!ar', 'c!r', 'ca!']) {
+          expect(typeof corrupted.has(word)).toBe('boolean');
+          expect(typeof corrupted.hasPrefix(word)).toBe('boolean');
+        }
+      }
+
+      for (let index = 1; index < arcLabels.length; ++index) {
+        // Another letter, one outside the alphabet, the reserved bit, and the last arc of a state.
+        for (const label of [0, 1, MAX_LETTERS, 64, LAST_ARC_FLAG, 255]) {
+          expectToTerminate(arcLabels.with(index, label), arcTargets);
+        }
+
+        // Nowhere, a word end, a cycle, past the arcs, and negative.
+        for (const target of [0, 1, rootRef, index << 1, arcLabels.length << 1, 2 ** 31 - 1, -1, -(2 ** 31)]) {
+          expectToTerminate(arcLabels, arcTargets.with(index, target));
+        }
+      }
     });
 
     it('terminates when a target ref points past the arcs', () => {

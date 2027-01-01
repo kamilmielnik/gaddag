@@ -4,7 +4,8 @@
 
 ### Changed
 
-- `gaddag.getArc` does less work on every arc it scans, which makes `gaddag.hasPrefix` about 5 to 20% faster. It answers the same on everything `Gaddag.validate` accepts. On bytes `validate` would reject, an arc label with a reserved bit now ends the scan, so the arcs behind it are not found.
+- `gaddag.has` takes about 15 to 30% less time for words in the dictionary and 40 to 45% less for others, and `gaddag.hasPrefix` 60 to 65% less for 3 letters and 40% less for 5, on both Node.js and Bun. The first lookup of three letters or more builds a table of where the last three letters of a word lead. That takes less than a millisecond on a fast computer and `4 * (letters + 1) ** 3` bytes: 77 KiB for the 26 letters of English, and 1 MiB for the largest alphabet. `Gaddag.deserialize`, the constructor, and `gaddag.getArc` do not build it.
+- `gaddag.getArc` does less work on every arc it scans, which makes up a smaller part of these gains. It answers the same on everything `Gaddag.validate` accepts. On bytes `validate` would reject, an arc label with a reserved bit now ends the scan, so the arcs behind it are not found.
 
 ## [5.0.0] - 2026-12-22
 

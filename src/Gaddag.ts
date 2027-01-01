@@ -36,6 +36,12 @@ const LOCAL_MAX_ARCS_PER_STATE = MAX_ARCS_PER_STATE;
  * Arcs of a state are contiguous and sorted by letter; the last one is marked with
  * {@link LAST_ARC_FLAG} in its label. An arc label stores the letter index
  * (1..63, 0 = separator) in its low 6 bits.
+ *
+ * The first {@link Gaddag.has} or {@link Gaddag.hasPrefix} with three letters or
+ * more builds a table that takes the later ones through their last three letters
+ * at once. Building it takes less than a millisecond on a fast computer. The table
+ * takes `4 * (letters + 1) ** 3` bytes: 77 KiB for the 26 letters of English, and
+ * 1 MiB for the largest alphabet.
  */
 export class Gaddag {
   /** Arc labels: letter index | LAST_ARC_FLAG. Index 0 is an unused sentinel. */
@@ -55,6 +61,12 @@ export class Gaddag {
 
   /** Targets of the root's arcs, indexed by letter — the root is the hottest state. */
   private readonly rootArcs: Int32Array;
+
+  /**
+   * Refs that the last three letters of a word lead to, or null until a lookup needs them. In an
+   * object of its own, so that a lookup can fill it in even when the Gaddag itself is frozen.
+   */
+  private readonly lastLetters: { refs: Int32Array | null } = { refs: null };
 
   /**
    * Builds a minimal GADDAG from a word list (any order, duplicates allowed).
@@ -173,21 +185,7 @@ export class Gaddag {
     this.charCodes = charCodes;
     this.letterByCharCode = mapCharCodesToLetters(charCodes);
     this.rootArcs = new Int32Array(MAX_LETTERS + 1);
-    let arcIndex = rootRef >>> 1;
-
-    if (arcIndex !== 0) {
-      // Capped like the scan in getArc, for the same reason.
-      const end = Math.min(arcIndex + MAX_ARCS_PER_STATE, arcLabels.length);
-
-      for (; arcIndex < end; ++arcIndex) {
-        const label = arcLabels[arcIndex];
-        this.rootArcs[label & LETTER_MASK] = arcTargets[arcIndex];
-
-        if (label >= LAST_ARC_FLAG) {
-          break;
-        }
-      }
-    }
+    copyTargets(arcs, rootRef, this.rootArcs, 0);
   }
 
   /**
@@ -303,30 +301,60 @@ export class Gaddag {
 
   /** Walks `word` right-to-left from the root; returns the reached ref, or 0 when there is no such path. */
   private findReversedRef(word: string): number {
-    const letters = this.letterByCharCode;
-    const lettersLength = letters.length;
+    let ref = this.rootRef;
     let index = word.length - 1;
-    const lastCharCode = word.charCodeAt(index);
-    const lastLetter = lastCharCode < lettersLength ? letters[lastCharCode] : 0;
 
-    if (lastLetter === 0) {
-      return 0;
+    if (index >= 2) {
+      const size = this.charCodes.length + 1;
+      const pair = this.letterAt(word, index) * size + this.letterAt(word, index - 1);
+      const refs = this.lastLetters.refs ?? this.buildLastLettersRefs();
+      ref = refs[pair * size + this.letterAt(word, index - 2)];
+      index -= 3;
     }
 
-    let ref = this.rootArcs[lastLetter];
-
-    for (--index; index >= 0 && ref !== 0; --index) {
-      const charCode = word.charCodeAt(index);
-      const letter = charCode < lettersLength ? letters[charCode] : 0;
-
-      if (letter === 0) {
-        return 0;
-      }
-
-      ref = this.getArc(ref, letter);
+    for (; index >= 0 && ref !== 0; --index) {
+      const letter = this.letterAt(word, index);
+      ref = letter === 0 ? 0 : this.getArc(ref, letter);
     }
 
     return ref;
+  }
+
+  /**
+   * Returns the letter index of the code unit at `index`, or 0 when it is not in
+   * the alphabet. On Node.js, `hasPrefix` of a few letters takes up to twice as long
+   * with this written out in {@link findReversedRef}.
+   */
+  private letterAt(word: string, index: number): number {
+    const letters = this.letterByCharCode;
+    const charCode = word.charCodeAt(index);
+    return charCode < letters.length ? letters[charCode] : 0;
+  }
+
+  /**
+   * Builds the table of refs that the last three letters of a word lead to,
+   * indexed by `(last * size + second to last) * size + third to last`. Entries of
+   * letter 0 stay 0, so letters outside the alphabet need no check.
+   */
+  private buildLastLettersRefs(): Int32Array {
+    // No arc holds a letter past MAX_LETTERS, though the constructor accepts an alphabet with more.
+    const size = Math.min(this.charCodes.length, MAX_LETTERS) + 1;
+    const refs = new Int32Array(size ** 3);
+    const pairRefs = new Int32Array(size);
+
+    for (let last = 1; last < size; ++last) {
+      pairRefs.fill(0);
+      copyTargets(this, this.rootArcs[last], pairRefs, 0);
+
+      for (let secondToLast = 1; secondToLast < size; ++secondToLast) {
+        const offset = (last * size + secondToLast) * size;
+        copyTargets(this, pairRefs[secondToLast], refs, offset);
+        refs[offset + SEPARATOR] = 0;
+      }
+    }
+
+    this.lastLetters.refs = refs;
+    return refs;
   }
 
   /**
@@ -380,6 +408,29 @@ export class Gaddag {
   /** Number of arcs in the automaton — the backing arrays additionally hold an unused sentinel at index 0. */
   public get arcsCount(): number {
     return this.arcTargets.length - 1;
+  }
+}
+
+/**
+ * Copies the targets of the arcs of the state `ref` points at to `table`, each to `offset` plus its letter.
+ * Capped like the scan in {@link Gaddag.getArc}, for the same reason.
+ */
+function copyTargets({ arcLabels, arcTargets }: GaddagArcs, ref: number, table: Int32Array, offset: number): void {
+  let index = ref >>> 1;
+
+  if (index === 0) {
+    return;
+  }
+
+  const end = Math.min(index + MAX_ARCS_PER_STATE, arcLabels.length);
+
+  for (; index < end; ++index) {
+    const label = arcLabels[index];
+    table[offset + (label & LETTER_MASK)] = arcTargets[index];
+
+    if (label >= LAST_ARC_FLAG) {
+      return;
+    }
   }
 }
 
