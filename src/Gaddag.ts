@@ -18,11 +18,10 @@ import { type GaddagArcs } from './types.ts';
 import { assertAlphabet, invalidData } from './validation.ts';
 
 /**
- * Copies of the constants that {@link Gaddag.getArc} reads on every arc. On
+ * Copies of the constants that {@link Gaddag.getArc} reads on every call. On
  * Node.js, `has` is 10 to 25% faster with constants of the same module than with
  * imported ones, and `hasPrefix` even more so.
  */
-const LOCAL_LAST_ARC_FLAG = LAST_ARC_FLAG;
 const LOCAL_LETTER_MASK = LETTER_MASK;
 const LOCAL_MAX_ARCS_PER_STATE = MAX_ARCS_PER_STATE;
 
@@ -357,14 +356,10 @@ export class Gaddag {
 
     for (; index < end; ++index) {
       const label = labels[index];
-      const arcLetter = label & LOCAL_LETTER_MASK;
 
-      if (arcLetter === letter) {
-        return this.arcTargets[index];
-      }
-
-      if (arcLetter > letter || label >= LOCAL_LAST_ARC_FLAG) {
-        return 0;
+      // LAST_ARC_FLAG puts the last label above every letter, so this also stops at the end of the state.
+      if (label >= letter) {
+        return (label & LOCAL_LETTER_MASK) === letter ? this.arcTargets[index] : 0;
       }
     }
 
@@ -466,15 +461,15 @@ const HEIGHT_MASK = 127;
 const RESERVED_LABEL_BITS = 0xff & ~(LETTER_MASK | LAST_ARC_FLAG);
 
 /**
- * Labels may set only the letter bits and LAST_ARC_FLAG, because lookups mask
- * the other bits off and would never reveal stray data there. States the root
- * does not reach are accepted. Letters must be in the alphabet and ascend
- * within a state, or `getArc` scans stop at the wrong arc. Every target
- * must lead somewhere — ref 0 is "no such state" — and point at the start of
- * a state that precedes the state owning the arc — the order the builder
- * appends states in — which rules out cycles. A separator stands in front of
- * a non-empty suffix, so its target is never a word end — or `hasPrefix`
- * would answer true for a prefix of no word.
+ * Labels may set only the letter bits and LAST_ARC_FLAG, because any other bit
+ * would put a label above every letter, and so end a `getArc` scan before the
+ * arcs behind it. States the root does not reach are accepted. Letters must be
+ * in the alphabet and ascend within a state, or `getArc` scans stop at the
+ * wrong arc. Every target must lead somewhere — ref 0 is "no such state" — and
+ * point at the start of a state that precedes the state owning the arc — the
+ * order the builder appends states in — which rules out cycles. A separator
+ * stands in front of a non-empty suffix, so its target is never a word end —
+ * or `hasPrefix` would answer true for a prefix of no word.
  *
  * That order also lets one pass measure every state from the states below it:
  * its height (the most letters on a path below it, not counting the

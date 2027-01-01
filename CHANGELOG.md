@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- `gaddag.getArc` does less work on every arc it scans, which makes `gaddag.hasPrefix` about 5 to 20% faster. It answers the same on everything `Gaddag.validate` accepts. On bytes `validate` would reject, an arc label with a reserved bit now ends the scan, so the arcs behind it are not found.
+
 ## [5.0.0] - 2026-12-22
 
 ### Added

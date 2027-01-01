@@ -191,6 +191,31 @@ describe('Gaddag', () => {
       expect(gaddag.getArc(stateB, b)).toBe(0);
       expect(gaddag.getArc(stateB, d)).not.toBe(0);
     });
+
+    it('finds exactly the arcs of a state, whichever letter is asked for', () => {
+      const gaddag = Gaddag.fromArray(WORDS);
+      const letters = [-1, 0.5, 64, 65, 127, 128, 129, 191, 192, 255, 256, 999, NaN, Infinity];
+
+      for (let letter = 0; letter <= MAX_LETTERS; ++letter) {
+        letters.push(letter);
+      }
+
+      for (let stateStart = 1; stateStart < gaddag.arcLabels.length;) {
+        const targetByLetter = new Map<number, number>();
+        let index = stateStart;
+
+        for (let label = 0; label < LAST_ARC_FLAG; ++index) {
+          label = gaddag.arcLabels[index];
+          targetByLetter.set(label & LETTER_MASK, gaddag.arcTargets[index]);
+        }
+
+        for (const letter of letters) {
+          expect(gaddag.getArc(stateStart << 1, letter)).toBe(targetByLetter.get(letter) ?? 0);
+        }
+
+        stateStart = index;
+      }
+    });
   });
 
   describe('getLetter', () => {
@@ -774,6 +799,18 @@ describe('Gaddag', () => {
 
       expect(unterminated(MAX_ARCS_PER_STATE - 1).has('ba')).toBe(true);
       expect(unterminated(MAX_ARCS_PER_STATE).has('ba')).toBe(false);
+    });
+
+    it('terminates on labels with reserved bits set', () => {
+      const gaddag = Gaddag.fromArray(WORDS);
+      const arcLabels = Uint8Array.from(gaddag.arcLabels, (label) => label | 64);
+      const { arcTargets, charCodes, rootRef } = gaddag;
+      const corrupted = new Gaddag({ arcLabels, arcTargets, rootRef }, charCodes);
+
+      for (const word of [...WORDS, 'zzz', 'b']) {
+        expect(typeof corrupted.has(word)).toBe('boolean');
+        expect(typeof corrupted.hasPrefix(word)).toBe('boolean');
+      }
     });
 
     it('reads no more root arcs than a state can have when no arc ends the root', () => {
