@@ -4,19 +4,19 @@
 <line x1="84" y1="350" x2="720" y2="350" stroke="#666" stroke-width="1"/>
 <text x="76" y="354" text-anchor="end" fill="#555">0</text>
 <line x1="84" y1="284.8" x2="720" y2="284.8" stroke="#eee" stroke-width="1"/>
-<text x="76" y="288.8" text-anchor="end" fill="#555">1</text>
+<text x="76" y="288.8" text-anchor="end" fill="#555">4</text>
 <line x1="84" y1="219.6" x2="720" y2="219.6" stroke="#eee" stroke-width="1"/>
-<text x="76" y="223.6" text-anchor="end" fill="#555">2</text>
+<text x="76" y="223.6" text-anchor="end" fill="#555">8</text>
 <line x1="84" y1="154.4" x2="720" y2="154.4" stroke="#eee" stroke-width="1"/>
-<text x="76" y="158.4" text-anchor="end" fill="#555">3</text>
+<text x="76" y="158.4" text-anchor="end" fill="#555">12</text>
 <line x1="84" y1="89.19999999999999" x2="720" y2="89.19999999999999" stroke="#eee" stroke-width="1"/>
-<text x="76" y="93.19999999999999" text-anchor="end" fill="#555">4</text>
+<text x="76" y="93.19999999999999" text-anchor="end" fill="#555">16</text>
 <line x1="84" y1="24" x2="720" y2="24" stroke="#eee" stroke-width="1"/>
-<text x="76" y="28" text-anchor="end" fill="#555">5</text>
+<text x="76" y="28" text-anchor="end" fill="#555">20</text>
 <text x="22" y="187" text-anchor="middle" fill="#555" transform="rotate(-90 22 187)">ops / sec</text>
-<rect x="96.0" y="109.4" width="202.0" height="240.6" fill="#3b82f6"><title>🇺🇸 en-US · Gaddag.fromArray: 3.69 ops/sec</title></rect>
-<rect x="300.0" y="194.2" width="202.0" height="155.8" fill="#10b981"><title>🇬🇧 en-GB · Gaddag.fromArray: 2.39 ops/sec</title></rect>
-<rect x="504.0" y="338.9" width="202.0" height="11.1" fill="#f59e0b"><title>🇵🇱 pl-PL · Gaddag.fromArray: 0.17 ops/sec</title></rect>
+<rect x="96.0" y="147.3" width="202.0" height="202.7" fill="#3b82f6"><title>🇺🇸 en-US · Gaddag.fromArray: 12.43 ops/sec</title></rect>
+<rect x="300.0" y="215.0" width="202.0" height="135.0" fill="#10b981"><title>🇬🇧 en-GB · Gaddag.fromArray: 8.28 ops/sec</title></rect>
+<rect x="504.0" y="333.2" width="202.0" height="16.8" fill="#f59e0b"><title>🇵🇱 pl-PL · Gaddag.fromArray: 1.03 ops/sec</title></rect>
 <text x="402" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">fromArray</text>
 <rect x="744" y="24" width="14" height="14" rx="2" fill="#3b82f6"/>
 <text x="766" y="35" fill="#222" font-weight="600">🇺🇸 en-US</text>

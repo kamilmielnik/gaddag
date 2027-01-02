@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import { Bench } from 'tinybench';
 
-import { Gaddag } from '../src/index.ts';
-import { type Dictionary, type DictionarySource } from './types.ts';
+import { BitmapGaddag, Gaddag, packGaddag } from '../src/index.ts';
+import { type Chart, type Dictionary, type DictionarySource } from './types.ts';
 
 const README_PATH = new URL('../README.md', import.meta.url);
 const DICT_DIR = new URL('./dictionaries/', import.meta.url);
@@ -16,26 +16,48 @@ const CHARTS_DIR = new URL('./charts/', import.meta.url);
 const CHARTS_URL_BASE = 'https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts';
 const DICT_REPO_BASE = 'https://raw.githubusercontent.com/kamilmielnik/scrabble-dictionaries/master';
 
-const FAST_MARKER = 'BENCH:fast';
-const BUILD_MARKER = 'BENCH:fromArray';
-const PASSES_MARKER = 'BENCH:passes';
 const DICTIONARIES_MARKER = 'DICTIONARIES';
 const CONTEXT_MARKER = 'BENCH:context';
 
-const FAST_TITLE = 'Fast operations';
-const BUILD_TITLE = 'Gaddag.fromArray';
-const PASSES_TITLE = 'Whole-automaton passes';
-
-const FAST_OPERATIONS = [
-  'has (hit)',
-  'has (miss)',
-  'hasPrefix (hit)',
-  'hasPrefix (miss)',
-  'getArc',
-  'Gaddag.deserialize (aligned)',
+const CHARTS: Chart[] = [
+  {
+    marker: 'BENCH:fast',
+    file: 'fast.svg',
+    title: 'Fast operations',
+    operations: [
+      'has (hit)',
+      'has (miss)',
+      'hasPrefix (hit)',
+      'hasPrefix (miss)',
+      'getArc',
+      'Gaddag.deserialize (aligned)',
+    ],
+  },
+  {
+    marker: 'BENCH:bitmap',
+    file: 'bitmap.svg',
+    title: 'Fast operations of BitmapGaddag',
+    operations: ['BitmapGaddag.has (hit)', 'BitmapGaddag.has (miss)', 'BitmapGaddag.getArc', 'new BitmapGaddag'],
+  },
+  {
+    marker: 'BENCH:fromArray',
+    file: 'fromArray.svg',
+    title: 'Gaddag.fromArray',
+    operations: ['Gaddag.fromArray'],
+  },
+  {
+    marker: 'BENCH:conversions',
+    file: 'conversions.svg',
+    title: 'Conversions between formats',
+    operations: ['Gaddag.deserializeCompact', 'packGaddag', 'BitmapGaddag.toGaddag'],
+  },
+  {
+    marker: 'BENCH:passes',
+    file: 'passes.svg',
+    title: 'Whole-automaton passes',
+    operations: ['serialize', 'serializeCompact', 'Gaddag.deserialize (unaligned)', 'validate'],
+  },
 ];
-const BUILD_OPERATIONS = ['Gaddag.fromArray'];
-const PASSES_OPERATIONS = ['serialize', 'Gaddag.deserialize (unaligned)', 'validate'];
 
 const SOURCES: DictionarySource[] = [
   {
@@ -67,53 +89,36 @@ const SOURCES: DictionarySource[] = [
 async function main(): Promise<void> {
   const dictionaries = await loadDictionaries();
 
-  console.log('Running fast-ops benchmarks...');
-  const fastResults = new Map<string, Map<string, number>>();
+  const results = new Map(dictionaries.map(({ lang }) => [lang, new Map<string, number>()]));
 
-  for (const dictionary of dictionaries) {
-    console.log(`  ${dictionary.name}...`);
-    fastResults.set(dictionary.lang, await runFast(dictionary));
-  }
+  // Fast operations first, so that the garbage of the slow ones does not get in their way.
+  for (const run of [runFast, runBitmap, runBuilds, runPasses]) {
+    console.log(`${run.name}...`);
 
-  console.log('Running slow-ops benchmarks...');
-  const slowResults = new Map<string, Map<string, number>>();
+    for (const dictionary of dictionaries) {
+      console.log(`  ${dictionary.name}...`);
 
-  for (const dictionary of dictionaries) {
-    console.log(`  ${dictionary.name}...`);
-    slowResults.set(dictionary.lang, await runSlow(dictionary));
+      for (const [operation, value] of await run(dictionary)) {
+        results.get(dictionary.lang)?.set(operation, value);
+      }
+    }
   }
 
   console.log('Rendering charts...');
   await mkdir(fileURLToPath(CHARTS_DIR), { recursive: true });
-  await writeFile(new URL('fast.svg', CHARTS_DIR), renderChart(FAST_TITLE, FAST_OPERATIONS, dictionaries, fastResults));
-  await writeFile(
-    new URL('fromArray.svg', CHARTS_DIR),
-    renderChart(BUILD_TITLE, BUILD_OPERATIONS, dictionaries, slowResults),
-  );
-  await writeFile(
-    new URL('passes.svg', CHARTS_DIR),
-    renderChart(PASSES_TITLE, PASSES_OPERATIONS, dictionaries, slowResults),
-  );
+
+  for (const chart of CHARTS) {
+    await writeFile(new URL(chart.file, CHARTS_DIR), renderChart(chart, dictionaries, results));
+  }
 
   console.log('Updating README.md...');
   const original = await readFile(README_PATH, 'utf-8');
   let updated = replaceBetween(original, CONTEXT_MARKER, formatContext());
   updated = replaceBetween(updated, DICTIONARIES_MARKER, formatDictionaryTable(dictionaries));
-  updated = replaceBetween(
-    updated,
-    FAST_MARKER,
-    formatChartSection(FAST_TITLE, 'fast.svg', FAST_OPERATIONS, dictionaries, fastResults),
-  );
-  updated = replaceBetween(
-    updated,
-    BUILD_MARKER,
-    formatChartSection(BUILD_TITLE, 'fromArray.svg', BUILD_OPERATIONS, dictionaries, slowResults),
-  );
-  updated = replaceBetween(
-    updated,
-    PASSES_MARKER,
-    formatChartSection(PASSES_TITLE, 'passes.svg', PASSES_OPERATIONS, dictionaries, slowResults),
-  );
+
+  for (const chart of CHARTS) {
+    updated = replaceBetween(updated, chart.marker, formatChartSection(chart, dictionaries, results));
+  }
 
   if (updated !== original) {
     await writeFile(README_PATH, updated);
@@ -132,8 +137,14 @@ async function loadDictionaries(): Promise<Dictionary[]> {
     console.log(`  Building gaddag from ${source.name}...`);
     const words = await readWords(path);
     const gaddag = Gaddag.fromArray(words);
-    const serialized = gaddag.serialize();
-    dictionaries.push({ ...source, words, gaddag, serialized });
+    dictionaries.push({
+      ...source,
+      words,
+      gaddag,
+      serialized: gaddag.serialize(),
+      compact: gaddag.serializeCompact(),
+      packed: packGaddag(gaddag),
+    });
   }
 
   return dictionaries;
@@ -177,12 +188,12 @@ const SAMPLE_SIZE = 8192;
 
 const BENCH_TIME = 1000;
 
-const PREFIX_LENGTH = 3;
+// Over 3, because one read of a table answers for the last three letters, and only the others need a walk.
+const PREFIX_LENGTH = 5;
 
 async function runFast(dictionary: Dictionary): Promise<Map<string, number>> {
   const { gaddag } = dictionary;
-  const presentWords = sampleWords(dictionary.words, SAMPLE_SIZE);
-  const missingWords = presentWords.map((word) => perturb(gaddag, word, (candidate) => gaddag.has(candidate)));
+  const { presentWords, missingWords } = sampleLookups(dictionary);
   /**
    * Sampled from the words long enough to fill a prefix, so every prefix measured
    * is the same length. A shorter one has too few variations to perturb: in a
@@ -213,6 +224,28 @@ async function runFast(dictionary: Dictionary): Promise<Map<string, number>> {
   return collectResults(bench, (name) => (name === 'getArc' ? arcRefs.length : SAMPLE_SIZE));
 }
 
+async function runBitmap(dictionary: Dictionary): Promise<Map<string, number>> {
+  const bitmapGaddag = new BitmapGaddag(dictionary.packed);
+  const { presentWords, missingWords } = sampleLookups(dictionary);
+  const { arcRefs, arcLetters } = sampleArcSteps(bitmapGaddag, presentWords);
+
+  const bench = new Bench({ time: BENCH_TIME });
+  bench
+    .add('BitmapGaddag.has (hit)', () => countWords(bitmapGaddag, presentWords))
+    .add('BitmapGaddag.has (miss)', () => countWords(bitmapGaddag, missingWords))
+    .add('BitmapGaddag.getArc', () => followArcs(bitmapGaddag, arcRefs, arcLetters))
+    .add('new BitmapGaddag', () => wrapRepeatedly(dictionary.packed, SAMPLE_SIZE));
+
+  await bench.run();
+  return collectResults(bench, (name) => (name === 'BitmapGaddag.getArc' ? arcRefs.length : SAMPLE_SIZE));
+}
+
+function sampleLookups({ gaddag, words }: Dictionary): { presentWords: string[]; missingWords: string[] } {
+  const presentWords = sampleWords(words, SAMPLE_SIZE);
+  const missingWords = presentWords.map((word) => perturb(gaddag, word, (candidate) => gaddag.has(candidate)));
+  return { presentWords, missingWords };
+}
+
 function sampleWords(words: string[], count: number): string[] {
   return Array.from({ length: count }, (_, index) => words[Math.floor((index * words.length) / count)]);
 }
@@ -241,7 +274,7 @@ function perturb(gaddag: Gaddag, value: string, matches: (candidate: string) => 
  * Every (ref, letter) step of walking the sampled words — the root fast path and
  * interior linear scans in the proportion a traversal actually meets them.
  */
-function sampleArcSteps(gaddag: Gaddag, words: string[]): { arcRefs: number[]; arcLetters: number[] } {
+function sampleArcSteps(gaddag: Gaddag | BitmapGaddag, words: string[]): { arcRefs: number[]; arcLetters: number[] } {
   const arcRefs: number[] = [];
   const arcLetters: number[] = [];
 
@@ -259,7 +292,7 @@ function sampleArcSteps(gaddag: Gaddag, words: string[]): { arcRefs: number[]; a
   return { arcRefs, arcLetters };
 }
 
-function countWords(gaddag: Gaddag, words: string[]): number {
+function countWords(gaddag: Gaddag | BitmapGaddag, words: string[]): number {
   let count = 0;
 
   for (const word of words) {
@@ -279,7 +312,7 @@ function countPrefixes(gaddag: Gaddag, prefixes: string[]): number {
   return count;
 }
 
-function followArcs(gaddag: Gaddag, refs: number[], letters: number[]): number {
+function followArcs(gaddag: Gaddag | BitmapGaddag, refs: number[], letters: number[]): number {
   let checksum = 0;
 
   for (let index = 0; index < refs.length; ++index) {
@@ -299,26 +332,48 @@ function deserializeRepeatedly(bytes: Uint8Array, times: number): number {
   return checksum;
 }
 
+function wrapRepeatedly(packed: Uint8Array, times: number): number {
+  let checksum = 0;
+
+  for (let index = 0; index < times; ++index) {
+    checksum ^= new BitmapGaddag(packed).rootRef;
+  }
+
+  return checksum;
+}
+
+/** The least runs of each build, which for the largest dictionary take longer than BENCH_TIME. */
 const BUILD_ITERATIONS = 5;
 
-async function runSlow(dictionary: Dictionary): Promise<Map<string, number>> {
-  const buildBench = new Bench({
-    iterations: BUILD_ITERATIONS,
-    time: 0,
-    warmup: true,
-    warmupIterations: 1,
-    warmupTime: 0,
-  });
-  buildBench.add('Gaddag.fromArray', () => {
-    Gaddag.fromArray(dictionary.words);
-  });
-  await buildBench.run();
+async function runBuilds(dictionary: Dictionary): Promise<Map<string, number>> {
+  const bitmapGaddag = new BitmapGaddag(dictionary.packed);
+  const bench = new Bench({ iterations: BUILD_ITERATIONS, time: BENCH_TIME, warmupIterations: 1 });
+  bench
+    .add('Gaddag.fromArray', () => {
+      Gaddag.fromArray(dictionary.words);
+    })
+    .add('Gaddag.deserializeCompact', () => {
+      Gaddag.deserializeCompact(dictionary.compact);
+    })
+    .add('packGaddag', () => {
+      packGaddag(dictionary.gaddag);
+    })
+    .add('BitmapGaddag.toGaddag', () => {
+      bitmapGaddag.toGaddag();
+    });
+  await bench.run();
+  return collectResults(bench);
+}
 
+async function runPasses(dictionary: Dictionary): Promise<Map<string, number>> {
   const unaligned = shiftByOneByte(dictionary.serialized);
-  const passesBench = new Bench({ time: BENCH_TIME });
-  passesBench
+  const bench = new Bench({ time: BENCH_TIME });
+  bench
     .add('serialize', () => {
       dictionary.gaddag.serialize();
+    })
+    .add('serializeCompact', () => {
+      dictionary.gaddag.serializeCompact();
     })
     .add('Gaddag.deserialize (unaligned)', () => {
       Gaddag.deserialize(unaligned);
@@ -326,9 +381,8 @@ async function runSlow(dictionary: Dictionary): Promise<Map<string, number>> {
     .add('validate', () => {
       dictionary.gaddag.validate();
     });
-  await passesBench.run();
-
-  return new Map([...collectResults(buildBench), ...collectResults(passesBench)]);
+  await bench.run();
+  return collectResults(bench);
 }
 
 /**
@@ -379,8 +433,7 @@ const GRIDLINE_COUNT = 5;
 const LEGEND_ROW_HEIGHT = 44;
 
 function renderChart(
-  title: string,
-  operations: string[],
+  { title, operations }: Chart,
   dictionaries: Dictionary[],
   results: Map<string, Map<string, number>>,
 ): string {
@@ -568,9 +621,7 @@ function escapeXml(text: string): string {
  * an <img>, so without the table nobody could read a value off the README.
  */
 function formatChartSection(
-  title: string,
-  file: string,
-  operations: string[],
+  { title, file, operations }: Chart,
   dictionaries: Dictionary[],
   results: Map<string, Map<string, number>>,
 ): string {
