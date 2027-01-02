@@ -7,8 +7,9 @@ const WORD_BITS = 32;
 /**
  * A GADDAG in a format made for move generators, also those in WebAssembly. Finding
  * the arcs that a move can follow takes one bitwise AND with the letters of a state,
- * while in a {@link Gaddag} it takes looking at every arc. In exchange, it takes up
- * to twice the memory. {@link BITMAP_MAGIC} documents the format.
+ * while in a {@link Gaddag} it takes looking at every arc. In exchange, it takes about
+ * 1.5 times the memory with real dictionaries, and up to 2.4 times with words that share
+ * little. {@link BITMAP_MAGIC} documents the format.
  *
  * As in {@link Gaddag}, letter 0 is the separator, `ref & 1` tells whether the path
  * spells a complete word, and ref 0 means "no such state". Other than that, refs are

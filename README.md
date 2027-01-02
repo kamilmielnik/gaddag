@@ -130,7 +130,7 @@ const isWord = (ref & 1) === 1; // true
 
 ### [Bitmap API](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/BitmapGaddag.md)
 
-[`BitmapGaddag`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/BitmapGaddag.md) holds the same automaton in a format made for move generators, also those in WebAssembly. The letters of each state are 64 bits, so one bitwise AND finds the arcs that a move can follow. In exchange, it takes up to twice the memory of a `Gaddag`.
+[`BitmapGaddag`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/BitmapGaddag.md) holds the same automaton in a format made for move generators, also those in WebAssembly. The letters of each state are 64 bits, so one bitwise AND finds the arcs that a move can follow. In exchange, it takes about 1.5 times the memory of a `Gaddag` with real dictionaries, and up to 2.4 times with words that share little, such as long random ones.
 
 1. Turn a `Gaddag` into bytes with [`packGaddag`](https://github.com/kamilmielnik/gaddag/blob/master/docs/functions/packGaddag.md). It goes through the whole automaton, so keep the bytes.
 2. Read them with `new BitmapGaddag(bytes)`. It copies nothing, so the bytes can be in the memory of a WebAssembly instance. They have to be 4-byte aligned.
