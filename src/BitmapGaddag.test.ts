@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 
 import { BitmapGaddag } from './BitmapGaddag.ts';
+import { MAX_STATES_LENGTH } from './constants.ts';
 import { Gaddag } from './Gaddag.ts';
 import { packGaddag } from './packGaddag.ts';
+import { assertStatesLength } from './validation.ts';
 
 const WORDS = ['at', 'cat', 'chat', 'tac'];
 
@@ -102,6 +104,13 @@ describe('BitmapGaddag', () => {
     expect(() => new BitmapGaddag(new Uint8Array(0))).toThrow('unexpected magic number');
     expect(() => new BitmapGaddag(Gaddag.fromArray(WORDS).serialize())).toThrow('unexpected magic number');
     expect(() => new BitmapGaddag(bytes.subarray(0, -4))).toThrow('unexpected length');
+  });
+});
+
+describe('assertStatesLength', () => {
+  it('throws a RangeError past the longest states that the header can describe', () => {
+    expect(() => assertStatesLength(MAX_STATES_LENGTH)).not.toThrow();
+    expect(() => assertStatesLength(MAX_STATES_LENGTH + 1)).toThrow(RangeError);
   });
 });
 

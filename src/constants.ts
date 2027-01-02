@@ -97,5 +97,8 @@ export const BITMAP_MAGIC = 0x31424447;
 /** Length of the bitmap format's header in Int32: magic, letter count, length of states, root ref. */
 export const BITMAP_HEADER_LENGTH = 4;
 
+/** Maximum length of the bitmap format's states (2^31 - 1): the header keeps it in an Int32. */
+export const MAX_STATES_LENGTH = 2_147_483_647;
+
 /** Char codes are UTF-16 code units, so no alphabet entry can exceed this. */
 export const MAX_CHAR_CODE = 0xffff;

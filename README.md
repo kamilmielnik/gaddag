@@ -167,6 +167,8 @@ gaddag.toGaddag();        // a regular Gaddag with the same words
 | Arc count, with the unused sentinel | 1,073,741,824 (`2^30`) | `Gaddag.fromArray` throws a `RangeError`. An arc index and the word-end bit share one 31-bit state ref. Real dictionaries stay far below it, but long random words share little and can add nearly 2,000 arcs each. |
 | Distinct states, on Bun | roughly 270 to 750 million, depending on the words | `Gaddag.fromArray` throws a `RangeError`: the tables that find duplicate states would have to grow past 4 GiB, and Bun allocates no larger typed array. Long random words reach this before the arc limit, because nearly every arc of theirs is a state of its own. |
 | Arc count for `serialize`, on Bun | about 859 million | `serialize` throws a `RangeError`: an arc takes 5 bytes, and Bun allocates no typed array past 4 GiB. |
+| Length of `states` in a `BitmapGaddag` | 2,147,483,647 (`2^31 - 1`) | `packGaddag` throws a `RangeError`: the format keeps the length in a 32-bit integer. A state takes 2 places plus one per arc, so this takes over 715 million arcs, and only when nearly every arc is a state of its own. |
+| Output of `packGaddag`, on Bun | 4 GiB | `packGaddag` throws a `RangeError`: Bun allocates no larger typed array. This takes over 357 million arcs, and more when states have several arcs each. |
 
 `MAX_LETTERS` and `MAX_WORD_LENGTH` count UTF-16 code units, not code points. A character outside the Basic Multilingual Plane, such as an emoji or a rare CJK ideograph, is a surrogate pair: it takes two alphabet slots and two of a word's 63 characters. Such words still match correctly, and `hasPrefix` accepts a lone leading surrogate as a prefix.
 

@@ -1,4 +1,4 @@
-import { MAX_CHAR_CODE, MAX_LETTERS } from './constants.ts';
+import { MAX_CHAR_CODE, MAX_LETTERS, MAX_STATES_LENGTH } from './constants.ts';
 
 /**
  * Char codes must be ascending UTF-16 code units — an unchecked huge value
@@ -19,6 +19,13 @@ export function assertAlphabet(charCodes: Int32Array): void {
     }
 
     previousCharCode = charCode;
+  }
+}
+
+/** Past this, the indices of states and their length wrap around in the Int32 that hold them. */
+export function assertStatesLength(length: number): void {
+  if (length > MAX_STATES_LENGTH) {
+    throw new RangeError(`BitmapGaddag supports states of up to ${MAX_STATES_LENGTH} Int32, got ${length}`);
   }
 }
 

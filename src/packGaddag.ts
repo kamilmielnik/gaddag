@@ -1,5 +1,6 @@
 import { BITMAP_HEADER_LENGTH, BITMAP_MAGIC, LAST_ARC_FLAG, LETTER_MASK } from './constants.ts';
 import { type Gaddag } from './Gaddag.ts';
+import { assertStatesLength } from './validation.ts';
 
 /** Copies, because reading imported constants for each of millions of arcs is slow. */
 const LAST_ARC = LAST_ARC_FLAG;
@@ -19,6 +20,10 @@ interface StatesOrder {
  * on {@link BITMAP_MAGIC}. It takes up to about 0.2 s for the largest dictionaries,
  * and several times longer on slow phones, so keep the result. The returned bytes are
  * freshly allocated and 4-byte aligned.
+ *
+ * Throws a `RangeError` when the states take more than 2^31 - 1 Int32, which takes over
+ * 715 million arcs, or on Bun when the bytes would exceed the 4 GiB it can allocate, which
+ * takes over 357 million.
  *
  * Expects a well-formed automaton: on bytes you did not serialize yourself, call
  * {@link Gaddag.validate} first.
@@ -78,6 +83,7 @@ function orderStates({ arcLabels, arcTargets, rootRef }: Gaddag): StatesOrder {
     }
   }
 
+  assertStatesLength(length);
   return { firstArcs: firstArcs.subarray(0, count), indices, length };
 }
 
