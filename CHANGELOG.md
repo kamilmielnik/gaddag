@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `BitmapGaddag` and `packGaddag`, a format made for move generators, moved here from Scrabble Solver. The letters of each state are 64 bits, so one bitwise AND finds the arcs that a move can follow, and it can be read in place from the memory of a WebAssembly instance. It takes up to twice the memory of a `Gaddag`. The format is documented on the new `BITMAP_MAGIC`.
+
 ### Changed
 
 - `gaddag.has` takes about 15 to 30% less time for words in the dictionary and 40 to 45% less for others, and `gaddag.hasPrefix` 60 to 65% less for 3 letters and 40% less for 5, on both Node.js and Bun. The first lookup of three letters or more builds a table of where the last three letters of a word lead. That takes less than a millisecond on a fast computer and `4 * (letters + 1) ** 3` bytes: 77 KiB for the 26 letters of English, and 1 MiB for the largest alphabet. `Gaddag.deserialize`, the constructor, and `gaddag.getArc` do not build it.

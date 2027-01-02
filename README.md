@@ -33,6 +33,7 @@ A GADDAG is a minimized automaton that, for every word `w` and every split point
 - [API](#api)
   - [Word API](#word-api)
   - [Arc API](#arc-api)
+  - [Bitmap API](#bitmap-api)
 - [Limits](#limits)
 - [Garbage in, garbage out](#garbage-in-garbage-out)
 - [Examples](#examples)
@@ -71,7 +72,7 @@ Notes:
 - [`serializeCompact`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md#serializecompact) writes far fewer bytes than `serialize`, but reading them back builds the automaton again. See [Send a GADDAG over a network](#send-a-gaddag-over-a-network).
 - All exports are named. There is no default export.
 
-There are two ways to use the API.
+There are three ways to use the API.
 
 ### [Word API](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/Gaddag.md)
 
@@ -125,6 +126,35 @@ ref = gaddag.getArc(ref, SEPARATOR);
 ref = gaddag.getArc(ref, t);
 
 const isWord = (ref & 1) === 1; // true
+```
+
+### [Bitmap API](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/BitmapGaddag.md)
+
+[`BitmapGaddag`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/BitmapGaddag.md) holds the same automaton in a format made for move generators, also those in WebAssembly. The letters of each state are 64 bits, so one bitwise AND finds the arcs that a move can follow. In exchange, it takes up to twice the memory of a `Gaddag`.
+
+1. Turn a `Gaddag` into bytes with [`packGaddag`](https://github.com/kamilmielnik/gaddag/blob/master/docs/functions/packGaddag.md). It goes through the whole automaton, so keep the bytes.
+2. Read them with `new BitmapGaddag(bytes)`. It copies nothing, so the bytes can be in the memory of a WebAssembly instance. They have to be 4-byte aligned.
+3. Walk it with `getLetter` and `getArc` as above, or read [`states`](https://github.com/kamilmielnik/gaddag/blob/master/docs/classes/BitmapGaddag.md#states) directly. [`BITMAP_MAGIC`](https://github.com/kamilmielnik/gaddag/blob/master/docs/variables/BITMAP_MAGIC.md) documents the format.
+
+The constructor checks only the magic number and the byte length, and nothing validates the rest, so do not use it on bytes from a source you do not trust.
+
+#### Example
+
+```TypeScript
+import { BitmapGaddag, Gaddag, packGaddag } from '@kamilmielnik/gaddag';
+
+const packed = packGaddag(Gaddag.fromArray(['scrabble', 'solver']));
+
+// Put it in the memory of a WebAssembly module. Growing the memory detaches every view of it, so grow it first.
+const address = 1024;
+const memory = new WebAssembly.Memory({ initial: Math.ceil((address + packed.length) / 65_536) });
+const bytes = new Uint8Array(memory.buffer, address, packed.length);
+bytes.set(packed);
+
+const gaddag = new BitmapGaddag(bytes);
+gaddag.has('solver');     // true
+gaddag.states.byteOffset; // address of the states, to pass to the module together with gaddag.rootRef
+gaddag.toGaddag();        // a regular Gaddag with the same words
 ```
 
 ## Limits
