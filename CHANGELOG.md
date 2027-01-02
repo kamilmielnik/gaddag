@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [5.1.0] - 2027-01-02
+
 ### Added
 
 - `BitmapGaddag` and `packGaddag`, a format made for move generators, moved here from Scrabble Solver. The letters of each state are 64 bits, so one bitwise AND finds the arcs that a move can follow, and it can be read in place from the memory of a WebAssembly instance. It takes about 1.5 times the memory of a `Gaddag` with real dictionaries, and up to 2.4 times with words that share little. The format is documented on the new `BITMAP_MAGIC`.
@@ -129,7 +131,8 @@
 
 Initial release.
 
-[Unreleased]: https://github.com/kamilmielnik/gaddag/compare/5.0.0...HEAD
+[Unreleased]: https://github.com/kamilmielnik/gaddag/compare/5.1.0...HEAD
+[5.1.0]: https://github.com/kamilmielnik/gaddag/compare/5.0.0...5.1.0
 [5.0.0]: https://github.com/kamilmielnik/gaddag/compare/4.0.0...5.0.0
 [4.0.0]: https://github.com/kamilmielnik/gaddag/compare/3.0.0...4.0.0
 [3.0.0]: https://github.com/kamilmielnik/gaddag/compare/2.0.0...3.0.0
