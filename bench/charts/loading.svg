@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 416" role="img" aria-labelledby="chart-title-loading-without-copying" font-family="-apple-system, Segoe UI, Roboto, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 432" role="img" aria-labelledby="chart-title-loading-without-copying" font-family="-apple-system, Segoe UI, Roboto, sans-serif" font-size="13">
 <title id="chart-title-loading-without-copying">Loading without copying — operations per second by dictionary</title>
-<rect width="920" height="416" fill="white"/>
+<rect width="920" height="432" fill="white"/>
 <line x1="84" y1="350" x2="720" y2="350" stroke="#666" stroke-width="1"/>
 <text x="76" y="354" text-anchor="end" fill="#555">0</text>
 <line x1="84" y1="284.8" x2="720" y2="284.8" stroke="#eee" stroke-width="1"/>
@@ -17,8 +17,9 @@
 <rect x="96.0" y="120.2" width="96.0" height="229.8" fill="#3b82f6"><title>🇺🇸 en-US · Gaddag.deserialize (aligned): 7.05M ops/sec</title></rect>
 <rect x="194.0" y="112.3" width="96.0" height="237.7" fill="#10b981"><title>🇬🇧 en-GB · Gaddag.deserialize (aligned): 7.29M ops/sec</title></rect>
 <rect x="292.0" y="147.9" width="96.0" height="202.1" fill="#f59e0b"><title>🇵🇱 pl-PL · Gaddag.deserialize (aligned): 6.20M ops/sec</title></rect>
-<text x="243" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">deserialize</text>
-<text x="243" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">(aligned)</text>
+<text x="243" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">Gaddag.</text>
+<text x="243" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">deserialize</text>
+<text x="243" y="408" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">(aligned)</text>
 <rect x="414.0" y="314.1" width="96.0" height="35.9" fill="#3b82f6"><title>🇺🇸 en-US · new BitmapGaddag: 1.10M ops/sec</title></rect>
 <rect x="512.0" y="315.4" width="96.0" height="34.6" fill="#10b981"><title>🇬🇧 en-GB · new BitmapGaddag: 1.06M ops/sec</title></rect>
 <rect x="610.0" y="321.2" width="96.0" height="28.8" fill="#f59e0b"><title>🇵🇱 pl-PL · new BitmapGaddag: 884.42k ops/sec</title></rect>

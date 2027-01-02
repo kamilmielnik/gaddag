@@ -14,10 +14,11 @@
 <line x1="84" y1="24" x2="720" y2="24" stroke="#eee" stroke-width="1"/>
 <text x="76" y="28" text-anchor="end" fill="#555">500M</text>
 <text x="22" y="187" text-anchor="middle" fill="#555" transform="rotate(-90 22 187)">ops / sec</text>
-<rect x="96.0" y="278.1" width="96.0" height="71.9" fill="#3b82f6"><title>🇺🇸 en-US · getArc: 110.26M ops/sec</title></rect>
-<rect x="194.0" y="279.9" width="96.0" height="70.1" fill="#10b981"><title>🇬🇧 en-GB · getArc: 107.55M ops/sec</title></rect>
-<rect x="292.0" y="285.3" width="96.0" height="64.7" fill="#f59e0b"><title>🇵🇱 pl-PL · getArc: 99.22M ops/sec</title></rect>
-<text x="243" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">getArc</text>
+<rect x="96.0" y="278.1" width="96.0" height="71.9" fill="#3b82f6"><title>🇺🇸 en-US · Gaddag.getArc: 110.26M ops/sec</title></rect>
+<rect x="194.0" y="279.9" width="96.0" height="70.1" fill="#10b981"><title>🇬🇧 en-GB · Gaddag.getArc: 107.55M ops/sec</title></rect>
+<rect x="292.0" y="285.3" width="96.0" height="64.7" fill="#f59e0b"><title>🇵🇱 pl-PL · Gaddag.getArc: 99.22M ops/sec</title></rect>
+<text x="243" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">Gaddag.</text>
+<text x="243" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">getArc</text>
 <rect x="414.0" y="127.3" width="96.0" height="222.7" fill="#3b82f6"><title>🇺🇸 en-US · BitmapGaddag.getArc: 341.55M ops/sec</title></rect>
 <rect x="512.0" y="140.0" width="96.0" height="210.0" fill="#10b981"><title>🇬🇧 en-GB · BitmapGaddag.getArc: 322.07M ops/sec</title></rect>
 <rect x="610.0" y="168.3" width="96.0" height="181.7" fill="#f59e0b"><title>🇵🇱 pl-PL · BitmapGaddag.getArc: 278.62M ops/sec</title></rect>

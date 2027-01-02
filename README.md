@@ -386,8 +386,8 @@ Measured on 2027-01-02 with Bun 1.5.0 on 13th Gen Intel(R) Core(TM) i9-13900K (l
 
 | ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |
-| `fromArray` | 12.43 | 8.28 | 1.03 |
-| `deserializeCompact` | 15.20 | 9.85 | 1.59 |
+| `Gaddag.fromArray` | 12.43 | 8.28 | 1.03 |
+| `Gaddag.deserializeCompact` | 15.20 | 9.85 | 1.59 |
 <!-- BENCH:fromArray:end -->
 
 <!-- BENCH:serialize:start -->
@@ -397,8 +397,8 @@ Measured on 2027-01-02 with Bun 1.5.0 on 13th Gen Intel(R) Core(TM) i9-13900K (l
 
 | ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |
-| `serialize` | 2.49k | 2.02k | 449.71 |
-| `serializeCompact` | 455.15 | 310.43 | 129.43 |
+| `Gaddag.serialize` | 2.49k | 2.02k | 449.71 |
+| `Gaddag.serializeCompact` | 455.15 | 310.43 | 129.43 |
 <!-- BENCH:serialize:end -->
 
 <!-- BENCH:loading:start -->
@@ -408,7 +408,7 @@ Measured on 2027-01-02 with Bun 1.5.0 on 13th Gen Intel(R) Core(TM) i9-13900K (l
 
 | ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |
-| `deserialize (aligned)` | 7.05M | 7.29M | 6.20M |
+| `Gaddag.deserialize (aligned)` | 7.05M | 7.29M | 6.20M |
 | `new BitmapGaddag` | 1.10M | 1.06M | 884.42k |
 <!-- BENCH:loading:end -->
 
@@ -419,7 +419,7 @@ Measured on 2027-01-02 with Bun 1.5.0 on 13th Gen Intel(R) Core(TM) i9-13900K (l
 
 | ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |
-| `deserialize (unaligned)` | 10.60k | 7.13k | 1.61k |
+| `Gaddag.deserialize (unaligned)` | 10.60k | 7.13k | 1.61k |
 <!-- BENCH:loadingCopy:end -->
 
 <!-- BENCH:passes:start -->
@@ -429,7 +429,7 @@ Measured on 2027-01-02 with Bun 1.5.0 on 13th Gen Intel(R) Core(TM) i9-13900K (l
 
 | ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |
-| `validate` | 200.50 | 137.77 | 36.94 |
+| `Gaddag.validate` | 200.50 | 137.77 | 36.94 |
 <!-- BENCH:passes:end -->
 
 <!-- BENCH:fast:start -->
@@ -439,10 +439,10 @@ Measured on 2027-01-02 with Bun 1.5.0 on 13th Gen Intel(R) Core(TM) i9-13900K (l
 
 | ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |
-| `has (hit)` | 12.58M | 12.25M | 6.08M |
-| `has (miss)` | 13.73M | 12.62M | 7.95M |
-| `hasPrefix (hit)` | 27.72M | 26.36M | 25.07M |
-| `hasPrefix (miss)` | 36.63M | 35.05M | 32.11M |
+| `Gaddag.has (hit)` | 12.58M | 12.25M | 6.08M |
+| `Gaddag.has (miss)` | 13.73M | 12.62M | 7.95M |
+| `Gaddag.hasPrefix (hit)` | 27.72M | 26.36M | 25.07M |
+| `Gaddag.hasPrefix (miss)` | 36.63M | 35.05M | 32.11M |
 | `BitmapGaddag.has (hit)` | 13.59M | 11.88M | 7.31M |
 | `BitmapGaddag.has (miss)` | 12.23M | 11.41M | 7.75M |
 <!-- BENCH:fast:end -->
@@ -454,7 +454,7 @@ Measured on 2027-01-02 with Bun 1.5.0 on 13th Gen Intel(R) Core(TM) i9-13900K (l
 
 | ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |
-| `getArc` | 110.26M | 107.55M | 99.22M |
+| `Gaddag.getArc` | 110.26M | 107.55M | 99.22M |
 | `BitmapGaddag.getArc` | 341.55M | 322.07M | 278.62M |
 <!-- BENCH:arcs:end -->
 

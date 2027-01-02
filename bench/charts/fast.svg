@@ -14,26 +14,30 @@
 <line x1="84" y1="24" x2="720" y2="24" stroke="#eee" stroke-width="1"/>
 <text x="76" y="28" text-anchor="end" fill="#555">50M</text>
 <text x="22" y="187" text-anchor="middle" fill="#555" transform="rotate(-90 22 187)">ops / sec</text>
-<rect x="96.0" y="268.0" width="25.3" height="82.0" fill="#3b82f6"><title>🇺🇸 en-US · has (hit): 12.58M ops/sec</title></rect>
-<rect x="123.3" y="270.1" width="25.3" height="79.9" fill="#10b981"><title>🇬🇧 en-GB · has (hit): 12.25M ops/sec</title></rect>
-<rect x="150.7" y="310.4" width="25.3" height="39.6" fill="#f59e0b"><title>🇵🇱 pl-PL · has (hit): 6.08M ops/sec</title></rect>
-<text x="137" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">has</text>
-<text x="137" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">(hit)</text>
-<rect x="202.0" y="260.5" width="25.3" height="89.5" fill="#3b82f6"><title>🇺🇸 en-US · has (miss): 13.73M ops/sec</title></rect>
-<rect x="229.3" y="267.7" width="25.3" height="82.3" fill="#10b981"><title>🇬🇧 en-GB · has (miss): 12.62M ops/sec</title></rect>
-<rect x="256.7" y="298.2" width="25.3" height="51.8" fill="#f59e0b"><title>🇵🇱 pl-PL · has (miss): 7.95M ops/sec</title></rect>
-<text x="243" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">has</text>
-<text x="243" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">(miss)</text>
-<rect x="308.0" y="169.3" width="25.3" height="180.7" fill="#3b82f6"><title>🇺🇸 en-US · hasPrefix (hit): 27.72M ops/sec</title></rect>
-<rect x="335.3" y="178.1" width="25.3" height="171.9" fill="#10b981"><title>🇬🇧 en-GB · hasPrefix (hit): 26.36M ops/sec</title></rect>
-<rect x="362.7" y="186.5" width="25.3" height="163.5" fill="#f59e0b"><title>🇵🇱 pl-PL · hasPrefix (hit): 25.07M ops/sec</title></rect>
-<text x="349" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">hasPrefix</text>
-<text x="349" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">(hit)</text>
-<rect x="414.0" y="111.2" width="25.3" height="238.8" fill="#3b82f6"><title>🇺🇸 en-US · hasPrefix (miss): 36.63M ops/sec</title></rect>
-<rect x="441.3" y="121.5" width="25.3" height="228.5" fill="#10b981"><title>🇬🇧 en-GB · hasPrefix (miss): 35.05M ops/sec</title></rect>
-<rect x="468.7" y="140.6" width="25.3" height="209.4" fill="#f59e0b"><title>🇵🇱 pl-PL · hasPrefix (miss): 32.11M ops/sec</title></rect>
-<text x="455" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">hasPrefix</text>
-<text x="455" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">(miss)</text>
+<rect x="96.0" y="268.0" width="25.3" height="82.0" fill="#3b82f6"><title>🇺🇸 en-US · Gaddag.has (hit): 12.58M ops/sec</title></rect>
+<rect x="123.3" y="270.1" width="25.3" height="79.9" fill="#10b981"><title>🇬🇧 en-GB · Gaddag.has (hit): 12.25M ops/sec</title></rect>
+<rect x="150.7" y="310.4" width="25.3" height="39.6" fill="#f59e0b"><title>🇵🇱 pl-PL · Gaddag.has (hit): 6.08M ops/sec</title></rect>
+<text x="137" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">Gaddag.</text>
+<text x="137" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">has</text>
+<text x="137" y="408" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">(hit)</text>
+<rect x="202.0" y="260.5" width="25.3" height="89.5" fill="#3b82f6"><title>🇺🇸 en-US · Gaddag.has (miss): 13.73M ops/sec</title></rect>
+<rect x="229.3" y="267.7" width="25.3" height="82.3" fill="#10b981"><title>🇬🇧 en-GB · Gaddag.has (miss): 12.62M ops/sec</title></rect>
+<rect x="256.7" y="298.2" width="25.3" height="51.8" fill="#f59e0b"><title>🇵🇱 pl-PL · Gaddag.has (miss): 7.95M ops/sec</title></rect>
+<text x="243" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">Gaddag.</text>
+<text x="243" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">has</text>
+<text x="243" y="408" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">(miss)</text>
+<rect x="308.0" y="169.3" width="25.3" height="180.7" fill="#3b82f6"><title>🇺🇸 en-US · Gaddag.hasPrefix (hit): 27.72M ops/sec</title></rect>
+<rect x="335.3" y="178.1" width="25.3" height="171.9" fill="#10b981"><title>🇬🇧 en-GB · Gaddag.hasPrefix (hit): 26.36M ops/sec</title></rect>
+<rect x="362.7" y="186.5" width="25.3" height="163.5" fill="#f59e0b"><title>🇵🇱 pl-PL · Gaddag.hasPrefix (hit): 25.07M ops/sec</title></rect>
+<text x="349" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">Gaddag.</text>
+<text x="349" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">hasPrefix</text>
+<text x="349" y="408" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">(hit)</text>
+<rect x="414.0" y="111.2" width="25.3" height="238.8" fill="#3b82f6"><title>🇺🇸 en-US · Gaddag.hasPrefix (miss): 36.63M ops/sec</title></rect>
+<rect x="441.3" y="121.5" width="25.3" height="228.5" fill="#10b981"><title>🇬🇧 en-GB · Gaddag.hasPrefix (miss): 35.05M ops/sec</title></rect>
+<rect x="468.7" y="140.6" width="25.3" height="209.4" fill="#f59e0b"><title>🇵🇱 pl-PL · Gaddag.hasPrefix (miss): 32.11M ops/sec</title></rect>
+<text x="455" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">Gaddag.</text>
+<text x="455" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">hasPrefix</text>
+<text x="455" y="408" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">(miss)</text>
 <rect x="520.0" y="261.4" width="25.3" height="88.6" fill="#3b82f6"><title>🇺🇸 en-US · BitmapGaddag.has (hit): 13.59M ops/sec</title></rect>
 <rect x="547.3" y="272.5" width="25.3" height="77.5" fill="#10b981"><title>🇬🇧 en-GB · BitmapGaddag.has (hit): 11.88M ops/sec</title></rect>
 <rect x="574.7" y="302.3" width="25.3" height="47.7" fill="#f59e0b"><title>🇵🇱 pl-PL · BitmapGaddag.has (hit): 7.31M ops/sec</title></rect>

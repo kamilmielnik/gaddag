@@ -31,7 +31,7 @@ const CHARTS: Chart[] = [
     marker: 'BENCH:serialize',
     file: 'serialize.svg',
     title: 'Serializing',
-    operations: ['serialize', 'serializeCompact'],
+    operations: ['Gaddag.serialize', 'Gaddag.serializeCompact'],
   },
   {
     marker: 'BENCH:loading',
@@ -49,17 +49,17 @@ const CHARTS: Chart[] = [
     marker: 'BENCH:passes',
     file: 'passes.svg',
     title: 'Validating',
-    operations: ['validate'],
+    operations: ['Gaddag.validate'],
   },
   {
     marker: 'BENCH:fast',
     file: 'fast.svg',
     title: 'Word lookups',
     operations: [
-      'has (hit)',
-      'has (miss)',
-      'hasPrefix (hit)',
-      'hasPrefix (miss)',
+      'Gaddag.has (hit)',
+      'Gaddag.has (miss)',
+      'Gaddag.hasPrefix (hit)',
+      'Gaddag.hasPrefix (miss)',
       'BitmapGaddag.has (hit)',
       'BitmapGaddag.has (miss)',
     ],
@@ -68,7 +68,7 @@ const CHARTS: Chart[] = [
     marker: 'BENCH:arcs',
     file: 'arcs.svg',
     title: 'Arc lookups',
-    operations: ['getArc', 'BitmapGaddag.getArc'],
+    operations: ['Gaddag.getArc', 'BitmapGaddag.getArc'],
   },
   {
     marker: 'BENCH:conversions',
@@ -232,15 +232,15 @@ async function runFast(dictionary: Dictionary): Promise<Map<string, number>> {
    */
   const bench = new Bench({ time: BENCH_TIME });
   bench
-    .add('has (hit)', () => countWords(gaddag, presentWords))
-    .add('has (miss)', () => countWords(gaddag, missingWords))
-    .add('hasPrefix (hit)', () => countPrefixes(gaddag, presentPrefixes))
-    .add('hasPrefix (miss)', () => countPrefixes(gaddag, missingPrefixes))
-    .add('getArc', () => followArcs(gaddag, arcRefs, arcLetters))
+    .add('Gaddag.has (hit)', () => countWords(gaddag, presentWords))
+    .add('Gaddag.has (miss)', () => countWords(gaddag, missingWords))
+    .add('Gaddag.hasPrefix (hit)', () => countPrefixes(gaddag, presentPrefixes))
+    .add('Gaddag.hasPrefix (miss)', () => countPrefixes(gaddag, missingPrefixes))
+    .add('Gaddag.getArc', () => followArcs(gaddag, arcRefs, arcLetters))
     .add('Gaddag.deserialize (aligned)', () => deserializeRepeatedly(dictionary.serialized, SAMPLE_SIZE));
 
   await bench.run();
-  return collectResults(bench, (name) => (name === 'getArc' ? arcRefs.length : SAMPLE_SIZE));
+  return collectResults(bench, (name) => (name === 'Gaddag.getArc' ? arcRefs.length : SAMPLE_SIZE));
 }
 
 async function runBitmap(dictionary: Dictionary): Promise<Map<string, number>> {
@@ -388,16 +388,16 @@ async function runPasses(dictionary: Dictionary): Promise<Map<string, number>> {
   const unaligned = shiftByOneByte(dictionary.serialized);
   const bench = new Bench({ time: BENCH_TIME });
   bench
-    .add('serialize', () => {
+    .add('Gaddag.serialize', () => {
       dictionary.gaddag.serialize();
     })
-    .add('serializeCompact', () => {
+    .add('Gaddag.serializeCompact', () => {
       dictionary.gaddag.serializeCompact();
     })
     .add('Gaddag.deserialize (unaligned)', () => {
       Gaddag.deserialize(unaligned);
     })
-    .add('validate', () => {
+    .add('Gaddag.validate', () => {
       dictionary.gaddag.validate();
     });
   await bench.run();
@@ -549,11 +549,7 @@ function renderChart(
 
 /** Moves the class and the parenthesized qualifier, as in `BitmapGaddag.has (hit)`, onto their own lines. */
 function splitLabel(operation: string): string[] {
-  return shortName(operation).split(/ (?=\()|(?<=\.)/);
-}
-
-function shortName(operation: string): string {
-  return operation.replace(/^Gaddag\./, '');
+  return operation.split(/ (?=\()|(?<=\.)/);
 }
 
 function resultOf(results: Map<string, Map<string, number>>, dictionary: Dictionary, operation: string): number {
@@ -651,7 +647,7 @@ function formatChartSection(
     `| --- | ${dictionaries.map(() => '---:').join(' | ')} |`;
   const rows = operations.map(
     (operation) =>
-      `| \`${shortName(operation)}\` | ${dictionaries.map((dictionary) => formatHertz(resultOf(results, dictionary, operation))).join(' | ')} |`,
+      `| \`${operation}\` | ${dictionaries.map((dictionary) => formatHertz(resultOf(results, dictionary, operation))).join(' | ')} |`,
   );
   return [heading, '', image, '', header, ...rows].join('\n');
 }
