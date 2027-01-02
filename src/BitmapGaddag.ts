@@ -36,11 +36,12 @@ export class BitmapGaddag {
    * magic number or the byte length is wrong. Everything else is trusted.
    */
   constructor(bytes: Uint8Array) {
-    if (!isBitmapGaddag(bytes)) {
+    const words = new Int32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 4));
+
+    if (words.length < BITMAP_HEADER_LENGTH || words[0] !== BITMAP_MAGIC) {
       throw invalidData('unexpected magic number');
     }
 
-    const words = new Int32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 4));
     const [, letterCount, statesLength, rootRef] = words;
 
     if (bytes.byteLength !== 4 * (BITMAP_HEADER_LENGTH + letterCount + statesLength)) {
@@ -146,13 +147,6 @@ export class BitmapGaddag {
     firstArcs[state] = arc;
     return firstArcs;
   }
-}
-
-function isBitmapGaddag(bytes: Uint8Array): boolean {
-  return (
-    bytes.byteLength >= 4 * BITMAP_HEADER_LENGTH &&
-    new DataView(bytes.buffer, bytes.byteOffset).getInt32(0, true) === BITMAP_MAGIC
-  );
 }
 
 function countBits(bits: number): number {
