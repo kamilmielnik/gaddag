@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 400" role="img" aria-labelledby="chart-title-conversions-between-formats" font-family="-apple-system, Segoe UI, Roboto, sans-serif" font-size="13">
-<title id="chart-title-conversions-between-formats">Conversions between formats — operations per second by dictionary</title>
-<rect width="920" height="400" fill="white"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 416" role="img" aria-labelledby="chart-title-conversions-to-and-from-bitmapgaddag" font-family="-apple-system, Segoe UI, Roboto, sans-serif" font-size="13">
+<title id="chart-title-conversions-to-and-from-bitmapgaddag">Conversions to and from BitmapGaddag — operations per second by dictionary</title>
+<rect width="920" height="416" fill="white"/>
 <line x1="84" y1="350" x2="720" y2="350" stroke="#666" stroke-width="1"/>
 <text x="76" y="354" text-anchor="end" fill="#555">0</text>
 <line x1="84" y1="284.8" x2="720" y2="284.8" stroke="#eee" stroke-width="1"/>
@@ -14,18 +14,15 @@
 <line x1="84" y1="24" x2="720" y2="24" stroke="#eee" stroke-width="1"/>
 <text x="76" y="28" text-anchor="end" fill="#555">100</text>
 <text x="22" y="187" text-anchor="middle" fill="#555" transform="rotate(-90 22 187)">ops / sec</text>
-<rect x="96.0" y="300.4" width="60.7" height="49.6" fill="#3b82f6"><title>🇺🇸 en-US · Gaddag.deserializeCompact: 15.20 ops/sec</title></rect>
-<rect x="158.7" y="317.9" width="60.7" height="32.1" fill="#10b981"><title>🇬🇧 en-GB · Gaddag.deserializeCompact: 9.85 ops/sec</title></rect>
-<rect x="221.3" y="344.8" width="60.7" height="5.2" fill="#f59e0b"><title>🇵🇱 pl-PL · Gaddag.deserializeCompact: 1.59 ops/sec</title></rect>
-<text x="190" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">deserializeCompact</text>
-<rect x="308.0" y="172.9" width="60.7" height="177.1" fill="#3b82f6"><title>🇺🇸 en-US · packGaddag: 54.32 ops/sec</title></rect>
-<rect x="370.7" y="228.9" width="60.7" height="121.1" fill="#10b981"><title>🇬🇧 en-GB · packGaddag: 37.14 ops/sec</title></rect>
-<rect x="433.3" y="321.1" width="60.7" height="28.9" fill="#f59e0b"><title>🇵🇱 pl-PL · packGaddag: 8.85 ops/sec</title></rect>
-<text x="402" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">packGaddag</text>
-<rect x="520.0" y="238.9" width="60.7" height="111.1" fill="#3b82f6"><title>🇺🇸 en-US · BitmapGaddag.toGaddag: 34.07 ops/sec</title></rect>
-<rect x="582.7" y="272.5" width="60.7" height="77.5" fill="#10b981"><title>🇬🇧 en-GB · BitmapGaddag.toGaddag: 23.78 ops/sec</title></rect>
-<rect x="645.3" y="328.1" width="60.7" height="21.9" fill="#f59e0b"><title>🇵🇱 pl-PL · BitmapGaddag.toGaddag: 6.71 ops/sec</title></rect>
-<text x="614" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">BitmapGaddag.toGaddag</text>
+<rect x="96.0" y="172.9" width="96.0" height="177.1" fill="#3b82f6"><title>🇺🇸 en-US · packGaddag: 54.32 ops/sec</title></rect>
+<rect x="194.0" y="228.9" width="96.0" height="121.1" fill="#10b981"><title>🇬🇧 en-GB · packGaddag: 37.14 ops/sec</title></rect>
+<rect x="292.0" y="321.1" width="96.0" height="28.9" fill="#f59e0b"><title>🇵🇱 pl-PL · packGaddag: 8.85 ops/sec</title></rect>
+<text x="243" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">packGaddag</text>
+<rect x="414.0" y="238.9" width="96.0" height="111.1" fill="#3b82f6"><title>🇺🇸 en-US · BitmapGaddag.toGaddag: 34.07 ops/sec</title></rect>
+<rect x="512.0" y="272.5" width="96.0" height="77.5" fill="#10b981"><title>🇬🇧 en-GB · BitmapGaddag.toGaddag: 23.78 ops/sec</title></rect>
+<rect x="610.0" y="328.1" width="96.0" height="21.9" fill="#f59e0b"><title>🇵🇱 pl-PL · BitmapGaddag.toGaddag: 6.71 ops/sec</title></rect>
+<text x="561" y="376" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">BitmapGaddag.</text>
+<text x="561" y="392" text-anchor="middle" fill="#111" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">toGaddag</text>
 <rect x="744" y="24" width="14" height="14" rx="2" fill="#3b82f6"/>
 <text x="766" y="35" fill="#222" font-weight="600">🇺🇸 en-US</text>
 <text x="766" y="51" fill="#666" font-size="11">TWL06 · 178,691 words</text>

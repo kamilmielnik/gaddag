@@ -372,7 +372,7 @@ Measured on 2027-01-02 with Bun 1.5.0 on 13th Gen Intel(R) Core(TM) i9-13900K (l
 <!-- DICTIONARIES:end -->
 
 <!-- BENCH:fast:start -->
-![Fast operations chart](https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts/fast.svg)
+![Word lookups chart](https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts/fast.svg)
 
 | ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |
@@ -380,46 +380,60 @@ Measured on 2027-01-02 with Bun 1.5.0 on 13th Gen Intel(R) Core(TM) i9-13900K (l
 | `has (miss)` | 13.73M | 12.62M | 7.95M |
 | `hasPrefix (hit)` | 27.72M | 26.36M | 25.07M |
 | `hasPrefix (miss)` | 36.63M | 35.05M | 32.11M |
-| `getArc` | 110.26M | 107.55M | 99.22M |
-| `deserialize (aligned)` | 7.05M | 7.29M | 6.20M |
-<!-- BENCH:fast:end -->
-
-<!-- BENCH:bitmap:start -->
-![Fast operations of BitmapGaddag chart](https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts/bitmap.svg)
-
-| ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
-| --- | ---: | ---: | ---: |
 | `BitmapGaddag.has (hit)` | 13.59M | 11.88M | 7.31M |
 | `BitmapGaddag.has (miss)` | 12.23M | 11.41M | 7.75M |
+<!-- BENCH:fast:end -->
+
+<!-- BENCH:arcs:start -->
+![Arc lookups chart](https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts/arcs.svg)
+
+| ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
+| --- | ---: | ---: | ---: |
+| `getArc` | 110.26M | 107.55M | 99.22M |
 | `BitmapGaddag.getArc` | 341.55M | 322.07M | 278.62M |
+<!-- BENCH:arcs:end -->
+
+<!-- BENCH:loading:start -->
+![Loading without copying chart](https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts/loading.svg)
+
+| ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
+| --- | ---: | ---: | ---: |
+| `deserialize (aligned)` | 7.05M | 7.29M | 6.20M |
 | `new BitmapGaddag` | 1.10M | 1.06M | 884.42k |
-<!-- BENCH:bitmap:end -->
+<!-- BENCH:loading:end -->
 
-<!-- BENCH:fromArray:start -->
-![Gaddag.fromArray chart](https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts/fromArray.svg)
-
-| ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
-| --- | ---: | ---: | ---: |
-| `fromArray` | 12.43 | 8.28 | 1.03 |
-<!-- BENCH:fromArray:end -->
-
-<!-- BENCH:conversions:start -->
-![Conversions between formats chart](https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts/conversions.svg)
+<!-- BENCH:copies:start -->
+![Copying the arcs chart](https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts/copies.svg)
 
 | ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |
-| `deserializeCompact` | 15.20 | 9.85 | 1.59 |
-| `packGaddag` | 54.32 | 37.14 | 8.85 |
-| `BitmapGaddag.toGaddag` | 34.07 | 23.78 | 6.71 |
-<!-- BENCH:conversions:end -->
+| `serialize` | 2.49k | 2.02k | 449.71 |
+| `deserialize (unaligned)` | 10.60k | 7.13k | 1.61k |
+<!-- BENCH:copies:end -->
 
 <!-- BENCH:passes:start -->
 ![Whole-automaton passes chart](https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts/passes.svg)
 
 | ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
 | --- | ---: | ---: | ---: |
-| `serialize` | 2.49k | 2.02k | 449.71 |
 | `serializeCompact` | 455.15 | 310.43 | 129.43 |
-| `deserialize (unaligned)` | 10.60k | 7.13k | 1.61k |
 | `validate` | 200.50 | 137.77 | 36.94 |
 <!-- BENCH:passes:end -->
+
+<!-- BENCH:conversions:start -->
+![Conversions to and from BitmapGaddag chart](https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts/conversions.svg)
+
+| ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
+| --- | ---: | ---: | ---: |
+| `packGaddag` | 54.32 | 37.14 | 8.85 |
+| `BitmapGaddag.toGaddag` | 34.07 | 23.78 | 6.71 |
+<!-- BENCH:conversions:end -->
+
+<!-- BENCH:fromArray:start -->
+![Building a Gaddag chart](https://raw.githubusercontent.com/kamilmielnik/gaddag/master/bench/charts/fromArray.svg)
+
+| ops / sec | 🇺🇸 en-US | 🇬🇧 en-GB | 🇵🇱 pl-PL |
+| --- | ---: | ---: | ---: |
+| `fromArray` | 12.43 | 8.28 | 1.03 |
+| `deserializeCompact` | 15.20 | 9.85 | 1.59 |
+<!-- BENCH:fromArray:end -->

@@ -19,43 +19,56 @@ const DICT_REPO_BASE = 'https://raw.githubusercontent.com/kamilmielnik/scrabble-
 const DICTIONARIES_MARKER = 'DICTIONARIES';
 const CONTEXT_MARKER = 'BENCH:context';
 
+// Operations share a chart only when their results are of a similar magnitude, or the bars of the slower ones vanish.
 const CHARTS: Chart[] = [
   {
     marker: 'BENCH:fast',
     file: 'fast.svg',
-    title: 'Fast operations',
+    title: 'Word lookups',
     operations: [
       'has (hit)',
       'has (miss)',
       'hasPrefix (hit)',
       'hasPrefix (miss)',
-      'getArc',
-      'Gaddag.deserialize (aligned)',
+      'BitmapGaddag.has (hit)',
+      'BitmapGaddag.has (miss)',
     ],
   },
   {
-    marker: 'BENCH:bitmap',
-    file: 'bitmap.svg',
-    title: 'Fast operations of BitmapGaddag',
-    operations: ['BitmapGaddag.has (hit)', 'BitmapGaddag.has (miss)', 'BitmapGaddag.getArc', 'new BitmapGaddag'],
+    marker: 'BENCH:arcs',
+    file: 'arcs.svg',
+    title: 'Arc lookups',
+    operations: ['getArc', 'BitmapGaddag.getArc'],
   },
   {
-    marker: 'BENCH:fromArray',
-    file: 'fromArray.svg',
-    title: 'Gaddag.fromArray',
-    operations: ['Gaddag.fromArray'],
+    marker: 'BENCH:loading',
+    file: 'loading.svg',
+    title: 'Loading without copying',
+    operations: ['Gaddag.deserialize (aligned)', 'new BitmapGaddag'],
   },
   {
-    marker: 'BENCH:conversions',
-    file: 'conversions.svg',
-    title: 'Conversions between formats',
-    operations: ['Gaddag.deserializeCompact', 'packGaddag', 'BitmapGaddag.toGaddag'],
+    marker: 'BENCH:copies',
+    file: 'copies.svg',
+    title: 'Copying the arcs',
+    operations: ['serialize', 'Gaddag.deserialize (unaligned)'],
   },
   {
     marker: 'BENCH:passes',
     file: 'passes.svg',
     title: 'Whole-automaton passes',
-    operations: ['serialize', 'serializeCompact', 'Gaddag.deserialize (unaligned)', 'validate'],
+    operations: ['serializeCompact', 'validate'],
+  },
+  {
+    marker: 'BENCH:conversions',
+    file: 'conversions.svg',
+    title: 'Conversions to and from BitmapGaddag',
+    operations: ['packGaddag', 'BitmapGaddag.toGaddag'],
+  },
+  {
+    marker: 'BENCH:fromArray',
+    file: 'fromArray.svg',
+    title: 'Building a Gaddag',
+    operations: ['Gaddag.fromArray', 'Gaddag.deserializeCompact'],
   },
 ];
 
@@ -342,7 +355,7 @@ function wrapRepeatedly(packed: Uint8Array, times: number): number {
   return checksum;
 }
 
-/** The least runs of each build, which for the largest dictionary take longer than BENCH_TIME. */
+// The least runs of each build, which for the largest dictionary take longer than BENCH_TIME.
 const BUILD_ITERATIONS = 5;
 
 async function runBuilds(dictionary: Dictionary): Promise<Map<string, number>> {
@@ -528,9 +541,9 @@ function renderChart(
   return parts.join('\n');
 }
 
-/** Moves the parenthesized qualifier, as in `has (hit)`, onto its own line. */
+/** Moves the class and the parenthesized qualifier, as in `BitmapGaddag.has (hit)`, onto their own lines. */
 function splitLabel(operation: string): string[] {
-  return shortName(operation).split(/ (?=\()/);
+  return shortName(operation).split(/ (?=\()|(?<=\.)/);
 }
 
 function shortName(operation: string): string {
