@@ -22,6 +22,36 @@ const CONTEXT_MARKER = 'BENCH:context';
 // Operations share a chart only when their results are of a similar magnitude, or the bars of the slower ones vanish.
 const CHARTS: Chart[] = [
   {
+    marker: 'BENCH:fromArray',
+    file: 'fromArray.svg',
+    title: 'Building a Gaddag',
+    operations: ['Gaddag.fromArray', 'Gaddag.deserializeCompact'],
+  },
+  {
+    marker: 'BENCH:serialize',
+    file: 'serialize.svg',
+    title: 'Serializing',
+    operations: ['serialize', 'serializeCompact'],
+  },
+  {
+    marker: 'BENCH:loading',
+    file: 'loading.svg',
+    title: 'Loading without copying',
+    operations: ['Gaddag.deserialize (aligned)', 'new BitmapGaddag'],
+  },
+  {
+    marker: 'BENCH:loadingCopy',
+    file: 'loadingCopy.svg',
+    title: 'Loading with a copy',
+    operations: ['Gaddag.deserialize (unaligned)'],
+  },
+  {
+    marker: 'BENCH:passes',
+    file: 'passes.svg',
+    title: 'Validating',
+    operations: ['validate'],
+  },
+  {
     marker: 'BENCH:fast',
     file: 'fast.svg',
     title: 'Word lookups',
@@ -41,34 +71,10 @@ const CHARTS: Chart[] = [
     operations: ['getArc', 'BitmapGaddag.getArc'],
   },
   {
-    marker: 'BENCH:loading',
-    file: 'loading.svg',
-    title: 'Loading without copying',
-    operations: ['Gaddag.deserialize (aligned)', 'new BitmapGaddag'],
-  },
-  {
-    marker: 'BENCH:copies',
-    file: 'copies.svg',
-    title: 'Copying the arcs',
-    operations: ['serialize', 'Gaddag.deserialize (unaligned)'],
-  },
-  {
-    marker: 'BENCH:passes',
-    file: 'passes.svg',
-    title: 'Whole-automaton passes',
-    operations: ['serializeCompact', 'validate'],
-  },
-  {
     marker: 'BENCH:conversions',
     file: 'conversions.svg',
     title: 'Conversions to and from BitmapGaddag',
     operations: ['packGaddag', 'BitmapGaddag.toGaddag'],
-  },
-  {
-    marker: 'BENCH:fromArray',
-    file: 'fromArray.svg',
-    title: 'Building a Gaddag',
-    operations: ['Gaddag.fromArray', 'Gaddag.deserializeCompact'],
   },
 ];
 
@@ -630,7 +636,7 @@ function escapeXml(text: string): string {
 }
 
 /**
- * The chart plus the same numbers as text — the SVG's tooltips are inert inside
+ * The chart under its title, plus the same numbers as text — the SVG's tooltips are inert inside
  * an <img>, so without the table nobody could read a value off the README.
  */
 function formatChartSection(
@@ -638,6 +644,7 @@ function formatChartSection(
   dictionaries: Dictionary[],
   results: Map<string, Map<string, number>>,
 ): string {
+  const heading = `### ${title}`;
   const image = `![${title} chart](${CHARTS_URL_BASE}/${file})`;
   const header =
     `| ops / sec | ${dictionaries.map((dictionary) => `${dictionary.flag} ${dictionary.lang}`).join(' | ')} |\n` +
@@ -646,7 +653,7 @@ function formatChartSection(
     (operation) =>
       `| \`${shortName(operation)}\` | ${dictionaries.map((dictionary) => formatHertz(resultOf(results, dictionary, operation))).join(' | ')} |`,
   );
-  return [image, '', header, ...rows].join('\n');
+  return [heading, '', image, '', header, ...rows].join('\n');
 }
 
 /** Numbers mean little without the machine and runtime that produced them. */
